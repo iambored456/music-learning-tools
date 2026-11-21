@@ -77,7 +77,6 @@
 
   .segmented-toggle.inactive::before { opacity: 0; }
   .segmented-toggle button:disabled { cursor: wait; opacity: 0.6; }
-  @media (prefers-reduced-motion: reduce) {
-    .segmented-toggle::before, .segmented-toggle button { transition: none; }
-  }
+  :global(html[data-reduced-motion="true"]) .segmented-toggle::before,
+  :global(html[data-reduced-motion="true"]) .segmented-toggle button { transition: none; }
 </style>

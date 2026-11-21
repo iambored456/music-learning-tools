@@ -427,6 +427,6 @@ html:has(.audiationer-trainer.at-dark-mode), body:has(.audiationer-trainer.at-da
   .at-results { min-height:calc(100dvh - 92px); }
   .at-freeplay { min-height:calc(100dvh - 44px); }
 }
-@media (prefers-reduced-motion:reduce) {
-  .audiationer-trainer *, .audiationer-trainer *::before, .audiationer-trainer *::after { animation:none !important; transition:none !important; }
-}
+:where(html[data-reduced-motion="true"]) .audiationer-trainer *,
+:where(html[data-reduced-motion="true"]) .audiationer-trainer *::before,
+:where(html[data-reduced-motion="true"]) .audiationer-trainer *::after { animation:none !important; transition:none !important; }

@@ -1,8 +1,10 @@
+import { setMotionPreference } from '@mlt/motion-preference';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { lessonGridMask } from '../src/index';
 
 function element(reducedMotion = false) {
+  setMotionPreference(reducedMotion ? 'reduced' : 'full');
   const animations: any[] = [];
   const style = { clipPath: '', removeProperty() { this.clipPath = ''; } };
   const node = {

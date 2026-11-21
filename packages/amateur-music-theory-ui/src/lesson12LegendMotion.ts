@@ -1,3 +1,4 @@
+import { shouldReduceMotion } from '@mlt/motion-preference';
 type SourceCell = { x: number; y: number; color: string };
 export const legendArrivalTiming = { horizontal: 650, vertical: 650, label: 220 } as const;
 
@@ -39,8 +40,7 @@ export function lesson12LegendMotion(node: HTMLElement, initial: Options) {
       if (version !== generation) return;
       completed = true; options.onComplete();
     };
-    const view = node.ownerDocument.defaultView;
-    if (completed || options.instant || view?.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (completed || options.instant || shouldReduceMotion()) {
       label.style.opacity = '1';
       if (!completed) queueMicrotask(complete);
       return;

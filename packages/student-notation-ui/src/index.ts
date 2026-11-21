@@ -1,3 +1,4 @@
+import '@mlt/motion-preference';
 import template from './template.html?raw';
 import './style.css';
 import { initStudentNotation, teardownStudentNotation } from './core/main.ts';

@@ -1,3 +1,4 @@
+import { watchMotionPreference } from '@mlt/motion-preference';
 // (file path: src/app.ts)
 import { appState, type AppState } from './state/appState.ts';
 import type { BeltId, BeltOrientation, CursorColor, RingName } from './types.ts';
@@ -557,18 +558,9 @@ Focus the wheel or belts first, then use arrow keys to rotate rings.
    * Set up accessibility preference monitoring
    */
   _setupAccessibilityMonitoring() {
-    // Monitor for reduced motion preference changes
-    const motionMediaQuery = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const handleMotionChange = (e: MediaQueryList | MediaQueryListEvent) => {
-      document.body.classList.toggle('reduced-motion', e.matches);
-    };
-    
-    motionMediaQuery.addListener(handleMotionChange);
-    handleMotionChange(motionMediaQuery); // Initial check
-    
-    this.cleanupFunctions.push(() => {
-      motionMediaQuery.removeListener(handleMotionChange);
-    });
+    this.cleanupFunctions.push(watchMotionPreference(state => {
+      document.body.classList.toggle('reduced-motion', state.reducedMotion);
+    }));
 
     // Monitor for high contrast preference
     const contrastMediaQuery = window.matchMedia('(prefers-contrast: high)');

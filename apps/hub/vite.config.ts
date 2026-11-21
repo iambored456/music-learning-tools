@@ -23,6 +23,7 @@ export default defineConfig({
   plugins: [svelte()],
   optimizeDeps: {
     exclude: [
+      '@mlt/motion-preference',
       '@mlt/audio-samples',
       '@mlt/ui-components',
       '@mlt/student-notation-engine',

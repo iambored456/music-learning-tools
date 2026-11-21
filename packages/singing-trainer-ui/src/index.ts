@@ -1,3 +1,4 @@
+import '@mlt/motion-preference';
 import { mount, unmount } from 'svelte';
 import App from './App.svelte';
 

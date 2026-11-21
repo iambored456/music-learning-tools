@@ -16,9 +16,7 @@
   transition: clip-path var(--mlt-lesson-grid-reveal-duration, 1200ms) ease-in-out;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .mlt-lesson-grid-reveal { transition: none; }
-}
+:where(html[data-reduced-motion="true"]) .mlt-lesson-grid-reveal { transition: none; }
 
 /* Student Notation proportions; the action supplies measured stroke and fill. */
 .mlt-lesson-note,
@@ -80,12 +78,10 @@ button.mlt-lesson-note-target:hover:not(:disabled) {
   outline-offset: 4px;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .mlt-lesson-note,
-  .mlt-lesson-note-target::before {
-    animation: none !important;
-    transition: none !important;
-  }
+:where(html[data-reduced-motion="true"]) .mlt-lesson-note,
+:where(html[data-reduced-motion="true"]) .mlt-lesson-note-target::before {
+  animation: none !important;
+  transition: none !important;
 }
 /* Keep a teacher's resting position consistent across consecutive scenes;
    bubbles and notes sit outside the anchor's flow. Narrow layouts retain

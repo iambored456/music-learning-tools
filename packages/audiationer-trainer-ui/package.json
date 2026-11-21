@@ -9,6 +9,7 @@
   "exports": { ".": { "types": "./src/index.ts", "svelte": "./src/index.ts", "import": "./src/index.ts" } },
   "scripts": { "typecheck": "svelte-check --tsconfig ./tsconfig.json" },
   "dependencies": {
+    "@mlt/motion-preference": "workspace:*",
     "@mlt/audiationer-trainer-core": "workspace:*",
     "@mlt/compass-core": "workspace:*",
     "@mlt/font-atkinson": "workspace:*",

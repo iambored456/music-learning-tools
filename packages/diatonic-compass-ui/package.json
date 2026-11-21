@@ -19,6 +19,7 @@
     "typecheck": "tsc -p tsconfig.json"
   },
   "dependencies": {
+    "@mlt/motion-preference": "workspace:*",
     "@mlt/talking-avatar": "workspace:*",
     "gsap": "^3.13.0",
     "@mlt/compass-core": "workspace:*"

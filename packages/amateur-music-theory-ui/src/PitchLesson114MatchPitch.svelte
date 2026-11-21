@@ -1176,11 +1176,10 @@
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .match-note--flight.is-landed { animation-duration: 1ms; }
-    .match-note,
-    .match-note--flight {
-      transition: none;
-    }
+  :global(html[data-reduced-motion="true"]) .match-note--flight.is-landed { animation-duration: 1ms; }
+
+  :global(html[data-reduced-motion="true"]) .match-note,
+  :global(html[data-reduced-motion="true"]) .match-note--flight {
+    transition: none;
   }
 </style>

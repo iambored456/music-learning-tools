@@ -307,31 +307,29 @@
 }
 
 /* Reduced Motion */
-@media (prefers-reduced-motion: reduce) {
-  #app-loading-screen,
-  .loading-logo,
-  .logo-circle,
-  .logo-path,
-  .loading-title,
-  .loading-progress-container,
-  .loading-status,
-  .loading-progress-fill,
-  .loading-progress-fill::after {
-    animation: none !important;
-    transition: none !important;
-  }
+:where(html[data-reduced-motion="true"]) #app-loading-screen,
+:where(html[data-reduced-motion="true"]) .loading-logo,
+:where(html[data-reduced-motion="true"]) .logo-circle,
+:where(html[data-reduced-motion="true"]) .logo-path,
+:where(html[data-reduced-motion="true"]) .loading-title,
+:where(html[data-reduced-motion="true"]) .loading-progress-container,
+:where(html[data-reduced-motion="true"]) .loading-status,
+:where(html[data-reduced-motion="true"]) .loading-progress-fill,
+:where(html[data-reduced-motion="true"]) .loading-progress-fill::after {
+  animation: none !important;
+  transition: none !important;
+}
 
-  .loading-title,
-  .loading-progress-container,
-  .loading-status {
-    opacity: 1;
-  }
+:where(html[data-reduced-motion="true"]) .loading-title,
+:where(html[data-reduced-motion="true"]) .loading-progress-container,
+:where(html[data-reduced-motion="true"]) .loading-status {
+  opacity: 1;
+}
 
-  .logo-circle {
-    stroke-dashoffset: 0;
-  }
+:where(html[data-reduced-motion="true"]) .logo-circle {
+  stroke-dashoffset: 0;
+}
 
-  .logo-path {
-    stroke-dashoffset: 0;
-  }
+:where(html[data-reduced-motion="true"]) .logo-path {
+  stroke-dashoffset: 0;
 }

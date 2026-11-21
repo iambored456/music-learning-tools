@@ -74,10 +74,11 @@ body {
 }
 
 .hero .eyebrow {
-  padding-inline-end: 3.5rem;
+  padding-inline-end: 7rem;
 }
 
-.hub-switch {
+.hub-switch,
+.hub-settings-button {
   position: absolute;
   top: -0.75rem;
   right: 0;
@@ -91,12 +92,15 @@ body {
 }
 
 .hub-switch:hover,
-.hub-switch:focus-visible {
+.hub-switch:focus-visible,
+.hub-settings-button:hover,
+.hub-settings-button:focus-visible {
   color: var(--text-main);
   background: rgba(238, 220, 197, 0.08);
 }
 
-.hub-switch:focus-visible {
+.hub-switch:focus-visible,
+.hub-settings-button:focus-visible {
   outline: 2px solid currentColor;
   outline-offset: 3px;
 }
@@ -235,6 +239,18 @@ h1 {
     var(--surface-preview);
 }
 
+.tool-text-link,
+.tool-text-link:visited {
+  color: inherit;
+  text-decoration: none;
+}
+
+.tool-text-link:focus-visible {
+  outline: 2px solid currentColor;
+  outline-offset: 3px;
+  border-radius: 2px;
+}
+
 .preview-link {
   display: block;
   text-decoration: none;
@@ -324,4 +340,53 @@ h1 {
   .hub {
     padding: 2.5rem 1.25rem 3rem;
   }
+}
+
+.hub-settings-button {
+  right: 3.25rem;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  cursor: pointer;
+}
+
+.hub-settings button:focus-visible,
+.hub-settings input:focus-visible { outline: 3px solid #e0a379; outline-offset: 3px; }
+.hub-settings {
+  width: min(32rem, calc(100vw - 2rem));
+  max-height: calc(100dvh - 2rem);
+  overflow: auto;
+  padding: 1.5rem;
+  border: 1px solid #696158;
+  border-radius: 20px;
+  background: var(--surface-base);
+  color: var(--text-main);
+  color-scheme: dark;
+  font-family: 'Atkinson Hyperlegible Next', system-ui, sans-serif;
+}
+.hub-settings::backdrop { background: #000a; }
+.settings-heading { display: flex; align-items: center; gap: 1rem; justify-content: space-between; }
+.settings-heading h2 { margin: 0; font-size: 1.35rem; }
+.settings-close { flex: none; width: 2.5rem; height: 2.5rem; border: 1px solid #696158; border-radius: 50%; color: inherit; background: transparent; font-size: 1.5rem; cursor: pointer; }
+.settings-intro, .device-motion, .motion-status { color: var(--text-muted); font-size: .95rem; line-height: 1.5; }
+.hub-settings fieldset { margin: 1.25rem 0 0; padding: 0; border: 0; min-width: 0; }
+.hub-settings legend { margin-bottom: .6rem; font-weight: 700; }
+.motion-option { display: flex; align-items: flex-start; gap: .8rem; padding: .85rem; margin-bottom: .6rem; border: 1px solid #635445; border-radius: 12px; cursor: pointer; }
+.motion-option.selected { border-color: #e0a379; background: #302218; }
+.motion-option input { margin: .25rem 0 0; width: 1.15rem; height: 1.15rem; flex: none; accent-color: #e0a379; }
+.motion-option strong, .motion-option small { display: block; }
+.motion-option small { margin-top: .3rem; color: var(--text-muted); font-size: .875rem; line-height: 1.45; }
+.device-motion { font-size: .85rem; }
+.motion-status { margin-bottom: 0; }
+.settings-error { color: #ffb4a6; }
+
+/* Resolve motion through the shared preference, including explicit overrides. */
+:where(html[data-reduced-motion="true"]) .card {
+  animation: none;
+  opacity: 1;
+  transform: none;
+}
+:where(html[data-reduced-motion="true"]) .preview-link .preview,
+:where(html[data-reduced-motion="true"]) .launch {
+  transition: none;
 }

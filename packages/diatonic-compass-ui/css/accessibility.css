@@ -72,28 +72,26 @@ button:focus,
 }
 
 /* Reduced motion support */
-@media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-    scroll-behavior: auto !important;
-  }
+:where(html[data-reduced-motion="true"]) *,
+:where(html[data-reduced-motion="true"]) *::before,
+:where(html[data-reduced-motion="true"]) *::after {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+  scroll-behavior: auto !important;
+}
 
-  /* Keep important functional animations but make them faster */
-  .belt-track,
-  canvas {
-    transition-duration: 0.1s !important;
-  }
+/* Keep important functional animations but make them faster */
+:where(html[data-reduced-motion="true"]) .belt-track,
+:where(html[data-reduced-motion="true"]) canvas {
+  transition-duration: 0.1s !important;
+}
 
-  /* Disable tutorial animations in reduced motion mode */
-  #tutorial-mask,
-  #tutorial-bubble {
-    transition: none !important;
-    animation: none !important;
-  }
+/* Disable tutorial animations in reduced motion mode */
+:where(html[data-reduced-motion="true"]) #tutorial-mask,
+:where(html[data-reduced-motion="true"]) #tutorial-bubble {
+  transition: none !important;
+  animation: none !important;
 }
 
 /* Larger touch targets for mobile accessibility */

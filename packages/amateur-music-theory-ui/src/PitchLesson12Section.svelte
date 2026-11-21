@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { shouldReduceMotion } from '@mlt/motion-preference';
+
   import { createLessonPianoVoice, createLessonQuestion, lessonOutsidePlacement } from '@mlt/lesson-kit';
   const questionNarration = createLessonQuestion(cancelLessonAvatarSpeech, setLessonAvatarThinking);
   import "@mlt/lesson-kit/styles.css";
@@ -1586,7 +1588,7 @@
   }
 
   async function moveBoundaryArrow(token: number): Promise<void> {
-    const instant = seeking || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const instant = seeking || shouldReduceMotion();
     const frames = instant ? 1 : 40;
     for (let frame = 1; frame <= frames; frame++) {
       if (!instant && !(await waitMs(650 / frames, token))) return;
@@ -1614,7 +1616,7 @@
 
   async function revealOctaveLegend(token: number): Promise<void> {
     if (!isCurrentSequence(token)) return;
-    if (seeking || window.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (seeking || shouldReduceMotion()) {
       legendOctaveLabelProgress = 1;
       return;
     }
@@ -1630,7 +1632,7 @@
   async function morphToPianoGrid(token: number): Promise<void> {
     if (!isCurrentSequence(token) || (!seeking && !(await waitForPlayback(token)))) return;
     pianoGridMorph = { from: { ...gridLayout }, progress: 0 };
-    const instant = seeking || window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const instant = seeking || shouldReduceMotion();
     const frames = instant ? 1 : 60;
     for (let frame = 1; frame <= frames; frame++) {
       if (!instant && !(await waitMs(1000 / frames, token))) return;
@@ -2576,19 +2578,16 @@
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .pitch-grid-field {
-      transition: none;
-    }
+  :global(html[data-reduced-motion="true"]) .pitch-grid-field {
+    transition: none;
+  }
 
-    .legend-spotlight {
-      animation: none;
-    }
+  :global(html[data-reduced-motion="true"]) .legend-spotlight {
+    animation: none;
+  }
 
-  
-    .lesson-pitch-note,
-    .choice-answers button {
-      transition: none;
-    }
+  :global(html[data-reduced-motion="true"]) .lesson-pitch-note,
+  :global(html[data-reduced-motion="true"]) .choice-answers button {
+    transition: none;
   }
 </style>

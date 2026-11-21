@@ -21,6 +21,7 @@
     "check": "svelte-check --tsconfig ./tsconfig.json"
   },
   "dependencies": {
+    "@mlt/motion-preference": "workspace:*",
     "@mlt/lesson-templates": "workspace:*",
     "@mlt/pitch-data": "workspace:*",
     "@mlt/pitch-utils": "workspace:*",

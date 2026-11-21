@@ -1313,13 +1313,9 @@
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .line-glow,
-    .quiz-note.is-current,
-  
-  
-    .lesson-note {
-      transition: none;
-    }
+  :global(html[data-reduced-motion="true"]) .line-glow,
+  :global(html[data-reduced-motion="true"]) .quiz-note.is-current,
+  :global(html[data-reduced-motion="true"]) .lesson-note {
+    transition: none;
   }
 </style>

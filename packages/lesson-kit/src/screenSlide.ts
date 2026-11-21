@@ -1,3 +1,4 @@
+import { shouldReduceMotion } from '@mlt/motion-preference';
 export const lessonScreenSlideMs = 650;
 
 export type LessonScreenSlideOptions = {
@@ -26,7 +27,7 @@ export function lessonScreenSlide(node: HTMLElement, initial: LessonScreenSlideO
     animation?.cancel();
     animation = null;
     if (!options.direction || !view) return;
-    const reducedMotion = view.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reducedMotion = shouldReduceMotion();
     const complete = () => {
       if (generation === currentGeneration) options.onComplete?.();
     };

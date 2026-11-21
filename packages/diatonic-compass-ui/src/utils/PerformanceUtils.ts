@@ -1,3 +1,4 @@
+import { shouldReduceMotion } from '@mlt/motion-preference';
 // (file path: src/utils/PerformanceUtils.ts)
 
 /**
@@ -251,7 +252,7 @@ export class PerformanceUtils {
    * @returns {boolean} True if reduced motion is preferred
    */
   static prefersReducedMotion() {
-    return window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    return shouldReduceMotion();
   }
 
   /**

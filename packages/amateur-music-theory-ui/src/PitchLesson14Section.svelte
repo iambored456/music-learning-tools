@@ -1,4 +1,6 @@
 <script lang="ts">
+  import { shouldReduceMotion } from '@mlt/motion-preference';
+
   import '@mlt/lesson-kit/styles.css';
   import {
     calculateLessonGridLayout, lessonGridAppearance, lessonNoteAppearance,
@@ -165,7 +167,7 @@
   }
   async function expandOpeningGrid(token: number): Promise<boolean> {
     if (!(await wait(0, token))) return false;
-    const reducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reducedMotion = shouldReduceMotion();
     if (reducedMotion) { openingShift = 1; openingExpansion = 1; return true; }
     for (const phase of ['shift', 'expand'] as const) {
       const duration = phase === 'shift' ? 650 : 900;
@@ -181,7 +183,7 @@
   }
   async function expandUpperGrid(token: number): Promise<boolean> {
     if (!(await wait(0, token))) return false;
-    const reducedMotion = typeof window !== 'undefined' && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reducedMotion = shouldReduceMotion();
     if (reducedMotion) { upperShift = 1; upperExpansion = 1; return true; }
     for (const phase of ['shift', 'expand'] as const) {
       const duration = phase === 'shift' ? 650 : 900;

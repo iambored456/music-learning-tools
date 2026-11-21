@@ -1,3 +1,4 @@
+import { shouldReduceMotion } from '@mlt/motion-preference';
 import { tick } from 'svelte';
 
 /** Float the oldest bubble out as the new bottom bubble occupies its place. */
@@ -12,7 +13,7 @@ export function lessonBubbleDismissal(node: HTMLElement, initial: { paused: bool
     if (!view || !stack) return;
     const gap = parseFloat(view.getComputedStyle(stack).rowGap) || 0;
     const distance = (stack.lastElementChild?.getBoundingClientRect().height ?? 0) + gap;
-    const reducedMotion = view.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const reducedMotion = shouldReduceMotion();
     animation = node.animate([
       { translate: `0px ${distance}px`, opacity: 1 },
       { translate: `0px ${-gap}px`, opacity: 0 },

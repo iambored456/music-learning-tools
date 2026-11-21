@@ -82,7 +82,5 @@
   .is-full span { padding-top: 0.12rem; padding-bottom: 0.12rem; line-height: 1.15; }
   @keyframes reveal-row { from { grid-template-rows: 0fr; } to { grid-template-rows: 1fr; } }
   @container (max-width: 12rem) { .interval-chart { --distance-width: 45%; --category-width: 20%; } }
-  @media (prefers-reduced-motion: reduce) {
-    .animate-reveal { animation: none; }
-  }
+  :global(html[data-reduced-motion="true"]) .animate-reveal { animation: none; }
 </style>

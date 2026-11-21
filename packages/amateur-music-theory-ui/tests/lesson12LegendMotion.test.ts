@@ -1,8 +1,10 @@
+import { setMotionPreference } from '@mlt/motion-preference';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { legendArrivalFrames, lesson12LegendMotion } from '../src/lesson12LegendMotion';
 
 function harness(reducedMotion = false) {
+  setMotionPreference(reducedMotion ? 'reduced' : 'full');
   const animations: Array<ReturnType<typeof animate>> = [];
   const frames: Keyframe[][] = [];
   function animate(keyframes: Keyframe[]) {

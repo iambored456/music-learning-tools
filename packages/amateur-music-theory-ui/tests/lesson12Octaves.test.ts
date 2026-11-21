@@ -28,7 +28,7 @@ function harness(target?: string) {
     noteMotionVersion: 0, pendingNoteMotion: new Set(), resolveNoteMotion: null,
     octaveGridMinMidi: 57, gridVerticalShift: 0, gridMaskInstant: true, gridMaskVersion: 0, gridSlideVersion: 0,
     resolveGridMask: null, resolveGridSlide: null, displayRowCount: 16, cellWidth: 20,
-    legendOctaveLabelProgress: 1, window: { matchMedia: () => ({ matches: false }) },
+    legendOctaveLabelProgress: 1, shouldReduceMotion: () => false,
     sourceRowByTone: new Map(fullRowData.map(row => [row.toneNote, row])),
     selectPitchRows: (min: number, max: number) => fullRowData.filter(row => row.midi! >= min && row.midi! <= max),
     isCurrentSequence: (token: number) => token === e.sequenceToken,
@@ -193,7 +193,7 @@ test('octave-label motion follows pause-aware waits and cannot overwrite a cance
 test('Inspector restoration and reduced motion show octave numbers immediately', async () => {
   for (const reducedMotion of [false, true]) {
     const h = harness(); h.e.seeking = !reducedMotion;
-    h.e.window.matchMedia = () => ({ matches: reducedMotion });
+    h.e.shouldReduceMotion = () => reducedMotion;
     h.e.legendOctaveLabelProgress = 0;
     h.e.waitMs = () => { throw new Error('Restoration must not wait for animation frames'); };
     await h.e.revealOctaveLegend(1);

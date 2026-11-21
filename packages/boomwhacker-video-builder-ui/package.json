@@ -23,6 +23,7 @@
     "check": "svelte-check --tsconfig ./tsconfig.json"
   },
   "dependencies": {
+    "@mlt/motion-preference": "workspace:*",
     "@mlt/boomwhacker-video-builder-core": "workspace:*",
     "@mlt/font-atkinson": "workspace:*",
     "@mlt/notation-glyphs": "workspace:*"

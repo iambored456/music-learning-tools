@@ -251,13 +251,11 @@
 }
 
 /* Reduced motion support */
-@media (prefers-reduced-motion: reduce) {
-    .waveform-display-wrapper,
-    .waveform-display-wrapper::after,
-    .waveform-display-wrapper *,
-    .waveform-speed-btn,
-    .waveform-speed-slider-popover {
-        transition: none;
-        animation: none;
-    }
+:where(html[data-reduced-motion="true"]) .waveform-display-wrapper,
+:where(html[data-reduced-motion="true"]) .waveform-display-wrapper::after,
+:where(html[data-reduced-motion="true"]) .waveform-display-wrapper *,
+:where(html[data-reduced-motion="true"]) .waveform-speed-btn,
+:where(html[data-reduced-motion="true"]) .waveform-speed-slider-popover {
+    transition: none;
+    animation: none;
 }

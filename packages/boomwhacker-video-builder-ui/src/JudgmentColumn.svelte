@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getMotionState, watchMotionPreference } from '@mlt/motion-preference';
   import { onMount } from 'svelte';
   import { BOOMWHACKER_LANES, type TimedBoomwhackerNote } from '@mlt/boomwhacker-video-builder-core';
   import { drawJudgmentColumn, getJudgmentHitAges } from './browser/judgmentColumn.js';
@@ -11,17 +12,11 @@
     currentTimeSec: number;
   } = $props();
   let canvas: HTMLCanvasElement | undefined = $state();
-  let reducedMotion = $state(false);
+  let reducedMotion = $state(getMotionState().reducedMotion);
   const height = $derived(laneHeight * BOOMWHACKER_LANES.length);
   const hitAges = $derived(getJudgmentHitAges(hitNotes, currentTimeSec));
 
-  onMount(() => {
-    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const updatePreference = () => { reducedMotion = preference.matches; };
-    updatePreference();
-    preference.addEventListener('change', updatePreference);
-    return () => preference.removeEventListener('change', updatePreference);
-  });
+  onMount(() => watchMotionPreference(state => { reducedMotion = state.reducedMotion; }));
 
   $effect(() => {
     if (!canvas || width <= 0 || height <= 0) {

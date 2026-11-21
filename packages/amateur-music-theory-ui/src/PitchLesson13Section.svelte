@@ -681,5 +681,5 @@
     .interval-scene { grid-template-columns: clamp(7rem, 28vw, 18rem) minmax(0, 1fr); gap: 0.75rem; }
     .interval-grid-frame { height: clamp(22rem, 58svh, 34rem); }
   }
-  @media (prefers-reduced-motion: reduce) { .interval-note.is-moving { animation: none; } }
+  :global(html[data-reduced-motion="true"]) .interval-note.is-moving { animation: none; }
 </style>

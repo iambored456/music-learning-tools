@@ -1,3 +1,4 @@
+import { shouldReduceMotion } from '@mlt/motion-preference';
 import { lessonScreenSlideMs } from './screenSlide';
 
 export type LessonGridMaskOptions = {
@@ -33,7 +34,7 @@ export function lessonGridMask(node: HTMLElement, initial: LessonGridMaskOptions
     const target = `inset(${options.top}px 0px ${options.bottom}px 0px round 22px)`;
     node.style.clipPath = target;
     const complete = () => { if (generation === current) options.onComplete?.(); };
-    if (!animate || options.instant || !view || view.matchMedia('(prefers-reduced-motion: reduce)').matches) {
+    if (!animate || options.instant || !view || shouldReduceMotion()) {
       queueMicrotask(complete);
       return;
     }

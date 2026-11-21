@@ -12,5 +12,6 @@
   },
   "files": ["src"],
   "scripts": { "typecheck": "tsc -p tsconfig.json" },
+  "dependencies": { "@mlt/motion-preference": "workspace:*" },
   "devDependencies": { "typescript": "^5.9.3" }
 }

@@ -50,7 +50,7 @@ function harness() {
   const e: any = {
     sequenceToken: 1, seeking: false, pianoGridMorph: null, legendOctaveLabelProgress: 1,
     gridLayout: calculateLessonGridLayout({ width: 900, height: 700, columns: 28, rows: 25, legendColumns: lesson12LegendColumns }),
-    window: { matchMedia: () => ({ matches: false }) },
+    shouldReduceMotion: () => false,
     isCurrentSequence: (token: number) => token === e.sequenceToken,
     waitForPlayback: async (token: number) => token === e.sequenceToken,
     waitMs: async (ms: number, token: number) => {
@@ -95,7 +95,7 @@ test('canceled frames cannot restore obsolete geometry or advance the old sectio
 test('Inspector and reduced motion restore the destination immediately', async () => {
   for (const reducedMotion of [false, true]) {
     const h = harness(); h.e.seeking = !reducedMotion;
-    h.e.window.matchMedia = () => ({ matches: reducedMotion });
+    h.e.shouldReduceMotion = () => reducedMotion;
     h.e.waitMs = () => { throw new Error('Immediate restoration cannot wait for frames'); };
     await h.e.morphToPianoGrid(1);
     assert.equal(h.e.pianoGridMorph.progress, 1);

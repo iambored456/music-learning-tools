@@ -1,9 +1,11 @@
+import { setMotionPreference } from '@mlt/motion-preference';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { lessonBubbleDismissal } from '../src/lessonBubbleDismissal';
 
 async function flush() { for (let i = 0; i < 10; i++) await Promise.resolve(); }
 function harness(reducedMotion = false) {
+  setMotionPreference(reducedMotion ? 'reduced' : 'full');
   let resolve!: () => void;
   const animation = {
     finished: new Promise<void>(done => { resolve = done; }), playState: 'running',

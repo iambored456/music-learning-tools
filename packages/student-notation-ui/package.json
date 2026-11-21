@@ -20,6 +20,7 @@
     "check": "svelte-check --tsconfig ./tsconfig.json"
   },
   "dependencies": {
+    "@mlt/motion-preference": "workspace:*",
     "@mlt/audio-samples": "workspace:*",
     "@mlt/font-atkinson": "workspace:*",
     "@mlt/handoff": "workspace:*",

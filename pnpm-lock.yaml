@@ -118,6 +118,9 @@ importers:
 
   apps/hub:
     dependencies:
+      '@mlt/motion-preference':
+        specifier: workspace:*
+        version: link:../../packages/motion-preference
       '@mlt/amateur-music-theory-ui':
         specifier: workspace:*
         version: link:../../packages/amateur-music-theory-ui
@@ -261,6 +264,9 @@ importers:
 
   packages/amateur-music-theory-ui:
     dependencies:
+      '@mlt/motion-preference':
+        specifier: workspace:*
+        version: link:../motion-preference
       '@mlt/lesson-kit':
         specifier: workspace:*
         version: link:../lesson-kit
@@ -302,6 +308,9 @@ importers:
 
   packages/audiationer-trainer-ui:
     dependencies:
+      '@mlt/motion-preference':
+        specifier: workspace:*
+        version: link:../motion-preference
       '@mlt/audiationer-trainer-core':
         specifier: workspace:*
         version: link:../audiationer-trainer-core
@@ -349,6 +358,9 @@ importers:
 
   packages/boomwhacker-video-builder-ui:
     dependencies:
+      '@mlt/motion-preference':
+        specifier: workspace:*
+        version: link:../motion-preference
       '@mlt/boomwhacker-video-builder-core':
         specifier: workspace:*
         version: link:../boomwhacker-video-builder-core
@@ -380,6 +392,9 @@ importers:
 
   packages/diatonic-compass-ui:
     dependencies:
+      '@mlt/motion-preference':
+        specifier: workspace:*
+        version: link:../motion-preference
       '@mlt/compass-core':
         specifier: workspace:*
         version: link:../compass-core
@@ -429,6 +444,10 @@ importers:
         version: 5.9.3
 
   packages/lesson-kit:
+    dependencies:
+      '@mlt/motion-preference':
+        specifier: workspace:*
+        version: link:../motion-preference
     devDependencies:
       typescript:
         specifier: ^5.9.3
@@ -459,6 +478,8 @@ importers:
       typescript:
         specifier: ^5.7.2
         version: 5.9.3
+
+  packages/motion-preference: {}
 
   packages/musicxml-import:
     dependencies:
@@ -618,6 +639,9 @@ importers:
 
   packages/singing-trainer-ui:
     dependencies:
+      '@mlt/motion-preference':
+        specifier: workspace:*
+        version: link:../motion-preference
       '@mlt/lesson-templates':
         specifier: workspace:*
         version: link:../lesson-templates
@@ -680,6 +704,9 @@ importers:
 
   packages/student-notation-ui:
     dependencies:
+      '@mlt/motion-preference':
+        specifier: workspace:*
+        version: link:../motion-preference
       '@mlt/audio-samples':
         specifier: workspace:*
         version: link:../audio-samples

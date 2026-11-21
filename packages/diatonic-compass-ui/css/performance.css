@@ -48,21 +48,19 @@
 }
 
 /* Reduced motion support */
-@media (prefers-reduced-motion: reduce) {
-  * {
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
-  }
+:where(html[data-reduced-motion="true"]) * {
+  animation-duration: 0.01ms !important;
+  animation-iteration-count: 1 !important;
+  transition-duration: 0.01ms !important;
+}
 
-  /* Remove will-change to reduce GPU usage */
-  .belt-track,
-  .interval-brackets-track,
-  .belt-cursor,
-  .belt-flash-overlay,
-  #sidebar {
-    will-change: auto;
-  }
+/* Remove will-change to reduce GPU usage */
+:where(html[data-reduced-motion="true"]) .belt-track,
+:where(html[data-reduced-motion="true"]) .interval-brackets-track,
+:where(html[data-reduced-motion="true"]) .belt-cursor,
+:where(html[data-reduced-motion="true"]) .belt-flash-overlay,
+:where(html[data-reduced-motion="true"]) #sidebar {
+  will-change: auto;
 }
 
 /* Low-power mode optimizations (applied via JS) */

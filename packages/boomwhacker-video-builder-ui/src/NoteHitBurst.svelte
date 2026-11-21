@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { getMotionState, watchMotionPreference } from '@mlt/motion-preference';
   import { onMount } from 'svelte';
   import type { TimedBoomwhackerNote } from '@mlt/boomwhacker-video-builder-core';
   import HighwayNoteGlyph from './HighwayNoteGlyph.svelte';
@@ -13,16 +14,10 @@
     sustained: boolean;
   } = $props();
 
-  let reducedMotion = $state(false);
+  let reducedMotion = $state(getMotionState().reducedMotion);
   const fragments = $derived(createNoteFragments(note.id));
 
-  onMount(() => {
-    const preference = window.matchMedia('(prefers-reduced-motion: reduce)');
-    const updatePreference = () => { reducedMotion = preference.matches; };
-    updatePreference();
-    preference.addEventListener('change', updatePreference);
-    return () => preference.removeEventListener('change', updatePreference);
-  });
+  onMount(() => watchMotionPreference(state => { reducedMotion = state.reducedMotion; }));
 
   function fragmentStyle(fragment: NoteFragment): string {
     const frame = getNoteFragmentTransform(fragment, ageSec, Math.min(layout.width, layout.height), reducedMotion);

@@ -71,7 +71,7 @@ function harness(reducedMotion = false, upper = false) {
   const pending: Array<(completed: boolean) => void> = [];
   const state = {
     openingShift: 0, openingExpansion: 0, upperShift: 0, upperExpansion: 0,
-    window: { matchMedia: () => ({ matches: reducedMotion }) },
+    shouldReduceMotion: () => reducedMotion,
     wait: () => new Promise<boolean>(resolve => pending.push(resolve)),
   };
   const expand = runInNewContext(`${javascript}\n${upper ? 'expandUpperGrid' : 'expandOpeningGrid'};`, state) as (token: number) => Promise<boolean>;

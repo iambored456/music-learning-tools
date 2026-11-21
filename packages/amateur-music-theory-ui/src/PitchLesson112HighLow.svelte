@@ -2884,11 +2884,9 @@
     }
   }
 
-  @media (prefers-reduced-motion: reduce) {
-    .comparison-option,
-    .comparison-settled-note,
-    .comparison-flight-note {
-      transition: none;
-    }
+  :global(html[data-reduced-motion="true"]) .comparison-option,
+  :global(html[data-reduced-motion="true"]) .comparison-settled-note,
+  :global(html[data-reduced-motion="true"]) .comparison-flight-note {
+    transition: none;
   }
 </style>

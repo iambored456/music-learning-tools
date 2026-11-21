@@ -1,8 +1,10 @@
+import { setMotionPreference } from '@mlt/motion-preference';
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { lessonScreenSlide, lessonScreenSlideMs } from '../src/index';
 
 function fakeElement(reducedMotion = false) {
+  setMotionPreference(reducedMotion ? 'reduced' : 'full');
   const animations: {
     frames: Keyframe[];
     timing: KeyframeAnimationOptions;
@@ -88,6 +90,15 @@ test('reduced-motion preferences skip both directions', () => {
   slide.update({ direction: 'exit-right' });
   slide.destroy();
   assert.equal(animations.length, 0);
+});
+
+test('Always play animations overrides a device requesting reduced motion', () => {
+  const { node, animations } = fakeElement(true);
+  setMotionPreference('full');
+  const slide = lessonScreenSlide(node, { direction: 'enter-left' });
+  assert.equal(animations.length, 1);
+  assert.equal(animations[0].timing.duration, lessonScreenSlideMs);
+  slide.destroy();
 });
 
 test('moving to a canvas center and back preserves the current translation and pauses', () => {
