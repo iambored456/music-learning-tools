@@ -160,6 +160,7 @@ export function getInitialState(): AppState {
       isActive: false
     },
     history: [{
+      ...getDefaultRhythm(),
       notes: [],
       tonicSignGroups: {},
       timbres: JSON.parse(JSON.stringify(timbres)),

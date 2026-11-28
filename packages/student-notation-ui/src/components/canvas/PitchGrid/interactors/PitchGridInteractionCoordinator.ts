@@ -174,7 +174,7 @@ export class PitchGridInteractionCoordinator {
   }): { handled: boolean; state: PitchGridInteractionState } {
     const { actualX, rowIndex, canvasEl, state } = params;
 
-    if (this.deps.modulationToolInteractor.handleMouseMove(actualX)) {
+    if (this.deps.modulationToolInteractor.handleMouseMove(actualX, this.deps.findNearestMeasureBoundary)) {
       return { handled: true, state };
     }
 

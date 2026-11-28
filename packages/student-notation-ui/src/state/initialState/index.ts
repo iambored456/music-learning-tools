@@ -55,7 +55,7 @@ export const initialState: AppState = {
     convexHull: null,
     isActive: false
   },
-  history: [ { notes: [], tonicSignGroups: {}, timbres: getInitialTimbresState().timbres, placedChords: [], sixteenthStampPlacements: [], sixteenthThreeStampPlacements: [], tripletStampPlacements: [], annotations: [], lassoSelection: { selectedItems: [], convexHull: null, isActive: false } } ],
+  history: [ { ...getInitialRhythmState(), notes: [], tonicSignGroups: {}, timbres: getInitialTimbresState().timbres, placedChords: [], sixteenthStampPlacements: [], sixteenthThreeStampPlacements: [], tripletStampPlacements: [], annotations: [], lassoSelection: { selectedItems: [], convexHull: null, isActive: false } } ],
   historyIndex: 0,
   // Full pitch gamut - NEVER sliced. Includes the visual-only top boundary row (used to show C8's top half-cell).
   fullRowData: [...masterRowData],

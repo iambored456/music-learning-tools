@@ -142,7 +142,7 @@ class PixelMapService {
    */
   private buildPixelMapHash(options: RenderOptions, state: AppState): string {
     const modulationHash = options.tempoModulationMarkers
-      ? JSON.stringify(options.tempoModulationMarkers.map(m => ({ id: m.id, col: m.columnIndex, ratio: m.ratio })))
+      ? JSON.stringify(options.tempoModulationMarkers.map(m => ({ id: m.id, measure: m.measureIndex, col: m.columnIndex, ratio: m.ratio, active: m.active })))
       : 'none';
 
     return JSON.stringify({

@@ -97,8 +97,7 @@
         color: #ffffff;
         margin: 0 0 2.5rem 0;
         letter-spacing: 0;
-        opacity: 0;
-        animation: fadeInUp 0.8s ease-out 0.3s forwards;
+        opacity: 1;
       }
       @keyframes fadeInUp {
         from { opacity: 0; transform: translateY(20px); }
@@ -107,8 +106,7 @@
       .loading-progress-container {
         width: 100%;
         margin-bottom: 1.5rem;
-        opacity: 0;
-        animation: fadeInUp 0.8s ease-out 0.6s forwards;
+        opacity: 1;
       }
       .loading-progress-bar {
         width: 100%;
@@ -140,31 +138,6 @@
         0% { transform: translateX(-100%); }
         100% { transform: translateX(100%); }
       }
-      #app-loading-screen.is-prejs-loading .loading-progress-bar {
-        height: 6px;
-        border-radius: 999px;
-      }
-      #app-loading-screen.is-prejs-loading .loading-progress-fill {
-        width: 38%;
-        min-width: 72px;
-        transition: none;
-        animation: preJsProgressTravel 1.65s cubic-bezier(0.65, 0, 0.35, 1) infinite;
-        transform-origin: left center;
-      }
-      #app-loading-screen.is-prejs-loading .loading-progress-fill::after {
-        background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.55), transparent);
-        animation: preJsProgressGlow 1.65s ease-in-out infinite;
-      }
-      @keyframes preJsProgressTravel {
-        0% { transform: translateX(-125%) scaleX(0.65); opacity: 0.45; }
-        45% { opacity: 1; }
-        100% { transform: translateX(285%) scaleX(1.1); opacity: 0.45; }
-      }
-      @keyframes preJsProgressGlow {
-        0% { transform: translateX(-100%); opacity: 0.45; }
-        50% { opacity: 1; }
-        100% { transform: translateX(100%); opacity: 0.45; }
-      }
       .loading-progress-text {
         font-family: 'SF Mono', Monaco, 'Cascadia Code', 'Roboto Mono', Consolas, 'Courier New', monospace;
         font-size: 0.75rem;
@@ -180,8 +153,7 @@
         line-height: 1.5;
         letter-spacing: 0;
         color: rgba(255, 255, 255, 0.6);
-        opacity: 0;
-        animation: fadeInUp 0.8s ease-out 0.9s forwards;
+        opacity: 1;
         min-height: 1.5rem;
         transition: color 0.3s ease;
       }
@@ -199,7 +171,7 @@
         .logo-path { stroke-dashoffset: 0; }
       }
     </style>
-    <script type="module" crossorigin src="/music-learning-tools/assets/student-notation-CPEBaNdU.js"></script>
+    <script type="module" crossorigin src="/music-learning-tools/assets/student-notation-Ct2xhR61.js"></script>
     <link rel="modulepreload" crossorigin href="/music-learning-tools/assets/modulepreload-polyfill-B5Qt9EMX.js">
     <link rel="modulepreload" crossorigin href="/music-learning-tools/assets/index-CbhtD9W9.js">
     <link rel="modulepreload" crossorigin href="/music-learning-tools/assets/vendor-tone-CQS-IU88.js">
@@ -207,7 +179,7 @@
     <link rel="modulepreload" crossorigin href="/music-learning-tools/assets/disclose-version-Cxn2Gx3K.js">
     <link rel="modulepreload" crossorigin href="/music-learning-tools/assets/props-B_w3IVKC.js">
     <link rel="modulepreload" crossorigin href="/music-learning-tools/assets/PianoKeyboard.svelte_svelte_type_style_lang--7XRQpMt.js">
-    <link rel="modulepreload" crossorigin href="/music-learning-tools/assets/ViewportInfoToast-Bjm1R5AP.js">
+    <link rel="modulepreload" crossorigin href="/music-learning-tools/assets/ViewportInfoToast-CQzVoco9.js">
     <link rel="modulepreload" crossorigin href="/music-learning-tools/assets/vendor-tonal-CFeZm7NM.js">
     <link rel="modulepreload" crossorigin href="/music-learning-tools/assets/index-BSNe0i-N.js">
     <link rel="modulepreload" crossorigin href="/music-learning-tools/assets/html-B4Z5viGS.js">
@@ -216,10 +188,10 @@
     <link rel="modulepreload" crossorigin href="/music-learning-tools/assets/preload-helper-DHcIAiwC.js">
     <link rel="modulepreload" crossorigin href="/music-learning-tools/assets/snippet-B_G2S_jP.js">
     <link rel="stylesheet" crossorigin href="/music-learning-tools/assets/PianoKeyboard-Bt9-H8bj.css">
-    <link rel="stylesheet" crossorigin href="/music-learning-tools/assets/student-notation-BjPlTe8m.css">
+    <link rel="stylesheet" crossorigin href="/music-learning-tools/assets/student-notation-BdMmYD6y.css">
   </head>
   <body>
-    <div id="app-loading-screen" class="is-prejs-loading">
+    <div id="app-loading-screen">
       <div class="loading-container">
         <div class="loading-logo">
           <svg viewBox="0 0 100 100" class="logo-svg">
@@ -232,7 +204,7 @@
           <div class="loading-progress-bar">
             <div class="loading-progress-fill" id="loading-progress-fill"></div>
           </div>
-          <div class="loading-progress-text" id="loading-progress-text">Preparing</div>
+          <div class="loading-progress-text" id="loading-progress-text">0%</div>
         </div>
         <div class="loading-status" id="loading-status">Loading scripts...</div>
       </div>
@@ -240,24 +212,29 @@
     <div id="app"></div>
     <script>
       (function () {
-        var fill = document.getElementById('loading-progress-fill');
-        var txt  = document.getElementById('loading-progress-text');
-        if (!fill) return;
-        var started = Date.now();
-        var handle;
+        const fill = document.getElementById('loading-progress-fill');
+        const text = document.getElementById('loading-progress-text');
+        const started = performance.now();
+        const key = 'studentNotationLoadDuration';
+        let estimate = 4500;
+        try {
+          const previous = Number(sessionStorage.getItem(key));
+          if (previous > 0) estimate = Math.max(500, Math.min(previous, 30000));
+        } catch { /* Storage is optional. */ }
         function tick() {
-          var elapsed = Date.now() - started;
-          if (txt) {
-            var dotCount = Math.floor(elapsed / 450) % 4;
-            txt.textContent = 'Preparing' + '.'.repeat(dotCount);
-          }
-          handle = requestAnimationFrame(tick);
+          const elapsed = (performance.now() - started) / estimate;
+          const progress = elapsed < 1 ? 90 * elapsed : 99 - 9 / elapsed;
+          fill.style.width = progress + '%';
+          text.textContent = Math.floor(progress) + '%';
         }
-        handle = requestAnimationFrame(tick);
-        window.__clearStage1Progress = function () {
-          cancelAnimationFrame(handle);
+        const timer = setInterval(tick, 80);
+        window.__clearStage1Progress = function (completed) {
+          clearInterval(timer);
+          if (completed) {
+            try { sessionStorage.setItem(key, String(performance.now() - started)); } catch {}
+          }
         };
       })();
-    </script>
+    </script>
   </body>
 </html>

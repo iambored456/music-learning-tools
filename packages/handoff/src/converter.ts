@@ -59,6 +59,8 @@ export interface StudentNotationState {
   fullRowData: PitchRowData[];
   pitchRange: { topIndex: number; bottomIndex: number };
   tempo: number;
+  /** Musical canvas columns from the score's column map. Tonic columns map to null. */
+  canvasToTime?: ReadonlyMap<number, number | null>;
   annotations?: unknown[];
 }
 
@@ -201,6 +203,21 @@ export function convertToSnapshot(
 ): SingingTrainerSnapshot {
   // Filter out drum notes - only pitch notes go to Singing Trainer
   const pitchNotes = state.placedNotes.filter(note => !note.isDrum);
+  const canvasToTime = state.canvasToTime;
+  function timeAtBoundary(column: number): number {
+    if (!canvasToTime || column < 0) return column;
+    const index = Math.floor(column);
+    const time = canvasToTime.get(index);
+    if (typeof time === 'number') return time + (column - index);
+
+    // Inside a tonic span, both edges have the time of the preceding beat's end.
+    // The same rule handles an exclusive endpoint at the end of the score.
+    for (let i = Math.min(index - 1, canvasToTime.size - 1); i >= 0; i--) {
+      const previous = canvasToTime.get(i);
+      if (typeof previous === 'number') return previous + 1 + Math.max(0, column - canvasToTime.size);
+    }
+    return 0;
+  }
 
   // Group notes by color (voice)
   const voiceMap = new Map<string, StudentNotationNote[]>();
@@ -222,8 +239,9 @@ export function convertToSnapshot(
     const snapshotNotes: SnapshotNote[] = [];
 
     for (const note of notes) {
-      const midi = getMidiFromRow(note.row, state.fullRowData, state.pitchRange);
-      const pitchName = getPitchNameFromRow(note.row, state.fullRowData, state.pitchRange);
+      const pitch = state.fullRowData[note.globalRow ?? note.row];
+      const midi = pitch?.midi ?? -1;
+      const pitchName = pitch?.toneNote ?? 'Unknown';
 
       // Track min/max MIDI for viewport hints
       if (midi > 0) {
@@ -232,8 +250,10 @@ export function convertToSnapshot(
       }
 
       snapshotNotes.push({
-        startMicrobeatCol: note.startColumnIndex,
-        endMicrobeatCol: note.endColumnIndex,
+        startMicrobeatCol: timeAtBoundary(note.startColumnIndex),
+        endMicrobeatCol: note.durationMicrobeats === undefined
+          ? timeAtBoundary(note.endColumnIndex + 1) - 1
+          : timeAtBoundary(note.endColumnIndex),
         ...(note.durationMicrobeats !== undefined ? { durationMicrobeats: note.durationMicrobeats } : {}),
         midiPitch: midi,
         pitchName,
@@ -326,7 +346,7 @@ export function convertToSnapshot(
 export function convertFromSnapshot(
   snapshot: SingingTrainerSnapshot,
   fullRowData: PitchRowData[],
-  pitchRange: { topIndex: number; bottomIndex: number }
+  _pitchRange: { topIndex: number; bottomIndex: number }
 ): StudentNotationNote[] {
   const notes: StudentNotationNote[] = [];
 
@@ -347,12 +367,9 @@ export function convertFromSnapshot(
         continue;
       }
 
-      // Convert global row to visible row
-      const row = globalRow - pitchRange.topIndex;
-
       notes.push({
         uuid: crypto.randomUUID(),
-        row,
+        row: globalRow,
         globalRow,
         startColumnIndex: snapshotNote.startMicrobeatCol,
         endColumnIndex: snapshotNote.endMicrobeatCol,

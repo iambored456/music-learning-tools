@@ -7,36 +7,17 @@
 
 import {
   createStore,
+  createColumnMapService,
   fullRowData,
   type StoreInstance,
   type StorageAdapter,
   type ColumnMap
 } from '@mlt/student-notation-engine';
 
-import type { AppState, MacrobeatGrouping } from '@mlt/types';
+import type { AppState } from '@mlt/types';
 import logger from '@utils/logger.ts';
 
 logger.moduleLoaded('EngineStore', 'general');
-
-/**
- * Creates an empty column map for use as a fallback before columnMapService is registered.
- */
-function createEmptyColumnMap(): ColumnMap {
-  return {
-    entries: [],
-    visualToCanvas: new Map(),
-    visualToTime: new Map(),
-    canvasToVisual: new Map(),
-    canvasToTime: new Map(),
-    timeToCanvas: new Map(),
-    timeToVisual: new Map(),
-    macrobeatBoundaries: [],
-    totalVisualColumns: 0,
-    totalCanvasColumns: 0,
-    totalTimeColumns: 0,
-    totalWidthUnmodulated: 0
-  };
-}
 
 const STORAGE_KEY = 'studentNotationState';
 
@@ -76,10 +57,15 @@ const logWrapper = (
 // The column map service will be registered later via registerColumnMapCallbacks()
 let columnMapServiceCallbacks: {
   getColumnMap?: (state: AppState) => ColumnMap;
-  visualToTimeIndex?: (state: AppState, visualIndex: number, groupings: MacrobeatGrouping[]) => number | null;
-  timeIndexToVisualColumn?: (state: AppState, timeIndex: number, groupings: MacrobeatGrouping[]) => number | null;
-  getTimeBoundaryAfterMacrobeat?: (state: AppState, index: number, groupings: MacrobeatGrouping[]) => number;
 } = {};
+
+const initialColumnMap = createColumnMapService({
+  getPlacedTonicSigns: state => Object.values(state.tonicSignGroups).flat()
+});
+
+function getColumnMap(state: AppState): ColumnMap {
+  return columnMapServiceCallbacks.getColumnMap?.(state) ?? initialColumnMap.getColumnMap(state);
+}
 
 function getMacrobeatInfoFromColumnMap(state: AppState, index: number): { startColumn: number; endColumn: number } | null {
   const map = columnMapServiceCallbacks.getColumnMap?.(state);
@@ -154,72 +140,26 @@ const store: StoreInstance = createStore({
     log: (level, message, data) => logWrapper(level, 'noteActions', message, data)
   },
   rhythmActionCallbacks: {
-    getColumnMap: (state) => {
-      if (columnMapServiceCallbacks.getColumnMap) {
-        return columnMapServiceCallbacks.getColumnMap(state);
-      }
-      // Return empty column map if service not yet registered
-      return createEmptyColumnMap();
-    },
-    visualToTimeIndex: (state, visualIndex, groupings) => {
-      if (columnMapServiceCallbacks.visualToTimeIndex) {
-        return columnMapServiceCallbacks.visualToTimeIndex(state, visualIndex, groupings);
-      }
-      // Fallback: assume 1:1 mapping (will be replaced when service registers)
-      return visualIndex;
-    },
-    timeIndexToVisualColumn: (state, timeIndex, groupings) => {
-      if (columnMapServiceCallbacks.timeIndexToVisualColumn) {
-        return columnMapServiceCallbacks.timeIndexToVisualColumn(state, timeIndex, groupings);
-      }
-      // Fallback: assume 1:1 mapping
-      return timeIndex;
-    },
-    getTimeBoundaryAfterMacrobeat: (state, index, groupings) => {
-      if (columnMapServiceCallbacks.getTimeBoundaryAfterMacrobeat) {
-        return columnMapServiceCallbacks.getTimeBoundaryAfterMacrobeat(state, index, groupings);
-      }
-      // Fallback calculation
-      let boundary = 0;
-      for (let i = 0; i <= index && i < groupings.length; i++) {
-        boundary += groupings[i] || 2;
-      }
-      return boundary;
-    },
+    getColumnMap,
     log: logWrapper
   },
   sixteenthStampActionCallbacks: {
     timeToCanvas: (timeIndex, map) => map.timeToCanvas.get(timeIndex) ?? timeIndex,
-    getColumnMap: (state) => {
-      if (columnMapServiceCallbacks.getColumnMap) {
-        return columnMapServiceCallbacks.getColumnMap(state);
-      }
-      return createEmptyColumnMap();
-    },
+    getColumnMap,
     log: (level, message, data) => logWrapper(level, 'sixteenthStampActions', message, data)
   },
   tripletStampActionCallbacks: {
     timeToCanvas: (timeIndex, map) => {
       return map.timeToCanvas.get(timeIndex) ?? timeIndex;
     },
-    getColumnMap: (state) => {
-      if (columnMapServiceCallbacks.getColumnMap) {
-        return columnMapServiceCallbacks.getColumnMap(state);
-      }
-      return createEmptyColumnMap();
-    },
+    getColumnMap,
     log: (level, message, data) => logWrapper(level, 'tripletStampActions', message, data)
   },
   sixteenthThreeStampActionCallbacks: {
     timeToCanvas: (timeIndex, map) => {
       return map.timeToCanvas.get(timeIndex) ?? timeIndex;
     },
-    getColumnMap: (state) => {
-      if (columnMapServiceCallbacks.getColumnMap) {
-        return columnMapServiceCallbacks.getColumnMap(state);
-      }
-      return createEmptyColumnMap();
-    },
+    getColumnMap,
     log: (level, message, data) => logWrapper(level, 'sixteenthThreeStampActions', message, data)
   }
 });

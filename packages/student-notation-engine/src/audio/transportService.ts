@@ -367,23 +367,20 @@ export function createTransportService(config: TransportConfig): TransportServic
     state.placedNotes.forEach((note, noteIndex) => {
       const canvasStartIndex = note.startColumnIndex;
       const canvasEndIndex = getNoteEndColumn(note);
-      const regularStartTime = getCellStartTime(timeMap, canvasStartIndex);
+      const scheduleTime = getPlaybackTime(timeMap, canvasStartIndex, state);
 
-      if (regularStartTime === null) {
+      if (scheduleTime === null) {
         log.warn('TransportService', `[NOTE SCHEDULE] Note ${noteIndex}: timeMap[${canvasStartIndex}] undefined, skipping`);
         return;
       }
 
-      const scheduleTime = timeMapCalculator!.applyModulationToTime(regularStartTime, canvasStartIndex, state);
-
       // Calculate duration
-      const regularEndTime = getCellStartTime(timeMap, canvasEndIndex);
-      if (regularEndTime === null) {
+      const modulatedEndTime = getPlaybackTime(timeMap, canvasEndIndex, state);
+      if (modulatedEndTime === null) {
         log.warn('TransportService', `Skipping note with invalid end boundary: ${canvasEndIndex}`);
         return;
       }
 
-      const modulatedEndTime = timeMapCalculator!.applyModulationToTime(regularEndTime, canvasEndIndex, state);
       const tailDuration = modulatedEndTime - scheduleTime;
 
       if (note.isDrum) {
@@ -530,6 +527,11 @@ export function createTransportService(config: TransportConfig): TransportServic
     return lowerTime + (upperTime - lowerTime) * ratio;
   }
 
+  function getPlaybackTime(timeMap: number[], canvasColumn: number, state: TransportState): number | null {
+    const baseTime = getCellStartTime(timeMap, canvasColumn);
+    return baseTime === null ? null : timeMapCalculator!.applyModulationToTime(baseTime, canvasColumn, state);
+  }
+
   /**
    * Schedule a stamp.
    */
@@ -539,14 +541,10 @@ export function createTransportService(config: TransportConfig): TransportServic
     state: TransportState,
     configuredLoopEnd: number
   ): void {
-    const canvasColumnIndex = stateCallbacks.timeToCanvas?.(stampData.startTimeIndex, state) ?? stampData.startTimeIndex;
-    const cellStartTime = getCellStartTime(timeMap, canvasColumnIndex);
-    if (cellStartTime === null) return;
-
     const scheduleEvents = stateCallbacks.getStampScheduleEvents?.(stampData.sixteenthStampId, stampData.placement) ?? [];
 
     scheduleEvents.forEach(event => {
-      scheduleStampEvent(event, cellStartTime, stampData.row, stampData.color, state, configuredLoopEnd);
+      scheduleStampEvent(event, timeMap, stampData.startTimeIndex, stampData.row, stampData.color, state, configuredLoopEnd);
     });
   }
 
@@ -559,14 +557,10 @@ export function createTransportService(config: TransportConfig): TransportServic
     state: TransportState,
     configuredLoopEnd: number
   ): void {
-    const canvasColumnIndex = stateCallbacks.timeToCanvas?.(tripletData.startTimeIndex, state) ?? tripletData.startTimeIndex;
-    const cellStartTime = getCellStartTime(timeMap, canvasColumnIndex);
-    if (cellStartTime === null) return;
-
     const scheduleEvents = stateCallbacks.getTripletScheduleEvents?.(tripletData.tripletStampId, tripletData.placement) ?? [];
 
     scheduleEvents.forEach(event => {
-      scheduleStampEvent(event, cellStartTime, tripletData.row, tripletData.color, state, configuredLoopEnd);
+      scheduleStampEvent(event, timeMap, tripletData.startTimeIndex, tripletData.row, tripletData.color, state, configuredLoopEnd);
     });
   }
 
@@ -580,14 +574,10 @@ export function createTransportService(config: TransportConfig): TransportServic
     configuredLoopEnd: number
   ): void {
     // Convert time-space → canvas-space (same pattern as scheduleTriplet)
-    const canvasColumnIndex = stateCallbacks.timeToCanvas?.(stampData.startTimeIndex, state) ?? stampData.startTimeIndex;
-    const cellStartTime = getCellStartTime(timeMap, canvasColumnIndex);
-    if (cellStartTime === null) return;
-
     const scheduleEvents = stateCallbacks.getThreeStampScheduleEvents?.(stampData.sixteenthThreeStampId, stampData.placement) ?? [];
 
     scheduleEvents.forEach(event => {
-      scheduleStampEvent(event, cellStartTime, stampData.row, stampData.color, state, configuredLoopEnd);
+      scheduleStampEvent(event, timeMap, stampData.startTimeIndex, stampData.row, stampData.color, state, configuredLoopEnd);
     });
   }
 
@@ -596,7 +586,8 @@ export function createTransportService(config: TransportConfig): TransportServic
    */
   function scheduleStampEvent(
     event: StampScheduleEvent,
-    cellStartTime: number,
+    timeMap: number[],
+    startTimeIndex: number,
     baseRow: number,
     color: string,
     state: TransportState,
@@ -606,10 +597,21 @@ export function createTransportService(config: TransportConfig): TransportServic
       event as TimedStampEvent,
       state.tempo
     );
-    const triggerTime = cellStartTime + offsetSeconds;
+    const microbeatSeconds = getQuarterDurationSeconds(state.tempo) / 2;
+    const start = startTimeIndex + offsetSeconds / microbeatSeconds;
+    const end = start + durationSeconds / microbeatSeconds;
+    // An exclusive release at the grid edge belongs to the preceding playable
+    // column. Mapping that column also skips intervening zero-time tonic signs.
+    const first = Math.floor(start);
+    const last = Math.ceil(end) - 1;
+    const startColumn = (stateCallbacks.timeToCanvas?.(first, state) ?? first) + (start - first);
+    const endColumn = (stateCallbacks.timeToCanvas?.(last, state) ?? last) + (end - last);
+    const triggerTime = getPlaybackTime(timeMap, startColumn, state);
+    const releaseTime = getPlaybackTime(timeMap, Math.min(endColumn, timeMap.length - 1), state);
+    if (triggerTime === null || releaseTime === null || triggerTime >= releaseTime) return;
     const safeReleaseTime = clampReleaseToLoopBoundary(
       triggerTime,
-      triggerTime + durationSeconds,
+      releaseTime,
       configuredLoopEnd
     );
     if (safeReleaseTime === null) {

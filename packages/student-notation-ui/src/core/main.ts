@@ -234,7 +234,7 @@ async function startStudentNotation(): Promise<void> {
   // bar advances in proportion to actual work done.
   const loadingPhases: Array<[name: string, weight: number]> = [
     // Pre-JS loading phase — immediately completed to claim credit for Stage 1 animation
-    ['loading-scripts',       8],  // 8/50 ≈ 16%, always ahead of Stage 1 asymptote (~14%)
+    ['loading-scripts',       8],
     // Setup
     ['detect-device',         1],
     ['configure-audio-ctx',   1],
@@ -278,11 +278,6 @@ async function startStudentNotation(): Promise<void> {
 
   try {
     initDebug('loadingManager.init()');
-    // Stop Stage 1 progress animation (inline script from index.html) before taking over
-    if (typeof (window as Window & { __clearStage1Progress?: () => void }).__clearStage1Progress === 'function') {
-      (window as Window & { __clearStage1Progress?: () => void }).__clearStage1Progress!();
-      delete (window as Window & { __clearStage1Progress?: () => void }).__clearStage1Progress;
-    }
     loadingManager.init();
     loadingManager.setStatus('Loading application...');
     loadingPhases.forEach(([name, weight]) => loadingManager.registerTask(name, weight));

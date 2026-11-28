@@ -7,6 +7,7 @@
   import { onMount, onDestroy } from 'svelte';
   import { initLocalDrumSampleChoices } from '@components/canvas/drumGrid/drumGridInteractor.ts';
   import store from '@state/initStore.ts';
+  import columnMapService from '@services/columnMapService.ts';
   import LayoutService from '@services/layoutService.ts';
   import { preloadDrumSamples } from '@services/transport/drumManager.ts';
   import { notificationSystem } from '../ui/NotificationModal.svelte';
@@ -208,6 +209,7 @@
     // Build the state object for conversion
     const state: StudentNotationState = {
       placedNotes: store.state.placedNotes,
+      canvasToTime: columnMapService.getColumnMap(store.state).canvasToTime,
       macrobeatGroupings: store.state.macrobeatGroupings,
       macrobeatBoundaryStyles: store.state.macrobeatBoundaryStyles,
       fullRowData: store.state.fullRowData,

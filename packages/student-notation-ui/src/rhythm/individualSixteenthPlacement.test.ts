@@ -143,4 +143,22 @@ describe('individual sixteenths', () => {
     store.redo();
     expect(store.state.placedNotes[0]).toMatchObject({ startColumnIndex: 0.5, durationMicrobeats: 0.5 });
   });
+
+  it('exports absolute pitches and musical time across an opening tonic', () => {
+    store.state.tonicSignGroups = { tonic: [{ uuid: 'tonic', columnIndex: col(0), row: 10,
+      globalRow: 10, tonicNumber: 1, preMacrobeatIndex: -1 }] };
+    const c4 = store.state.fullRowData.findIndex(row => row.toneNote === 'C4');
+    store.state.placedNotes = [
+      note(2, { row: c4, globalRow: undefined, shape: 'oval', durationMicrobeats: undefined }),
+      note(5.5, { row: 0, globalRow: c4 })
+    ];
+    const { canvasToTime } = columnMapService.getColumnMap(store.state);
+    const snapshot = convertToSnapshot({ ...store.state, canvasToTime });
+    expect(snapshot.voices[0]?.notes).toMatchObject([
+      { startMicrobeatCol: 0, endMicrobeatCol: 0, pitchName: 'C4', midiPitch: 60 },
+      { startMicrobeatCol: 3.5, endMicrobeatCol: 3.5, durationMicrobeats: 0.5, midiPitch: 60 }
+    ]);
+    expect(convertFromSnapshot(snapshot, store.state.fullRowData, store.state.pitchRange)[0])
+      .toMatchObject({ row: c4, globalRow: c4 });
+  });
 });

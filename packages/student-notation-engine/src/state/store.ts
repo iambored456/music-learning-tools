@@ -236,6 +236,15 @@ function loadStateFromStorage(storage: StorageAdapter | undefined, storageKey: s
       storage.removeItem(storageKey);
       return undefined;
     }
+    // Older time-signature edits duplicated the closing solid barline.
+    const styles = parsedState.macrobeatBoundaryStyles;
+    if (Array.isArray(styles)) {
+      while (styles.length > groupings.length - 1) {
+        const duplicate = styles.findIndex((style, i) => i > 0 && style === 'solid' && styles[i - 1] === 'solid');
+        if (duplicate === -1) break;
+        styles.splice(duplicate, 1);
+      }
+    }
     if (!isValidMacrobeatBoundaryStyles(parsedState.macrobeatBoundaryStyles, groupings.length)) {
       storage.removeItem(storageKey);
       return undefined;
@@ -324,6 +333,27 @@ function saveStateToStorage(state: AppState, storage: StorageAdapter | undefined
   }
 }
 
+function captureHistory(store: Store): HistoryEntry {
+  const state = store.state;
+  const snapshot: HistoryEntry = {
+    notes: state.placedNotes,
+    placedChords: state.placedChords,
+    tonicSignGroups: state.tonicSignGroups,
+    sixteenthStampPlacements: state.sixteenthStampPlacements,
+    tripletStampPlacements: state.tripletStampPlacements,
+    sixteenthThreeStampPlacements: state.sixteenthThreeStampPlacements,
+    annotations: state.annotations,
+    lassoSelection: state.lassoSelection,
+    timbres: state.timbres,
+    macrobeatGroupings: state.macrobeatGroupings,
+    macrobeatBoundaryStyles: state.macrobeatBoundaryStyles,
+    hasAnacrusis: state.hasAnacrusis,
+    anacrusisCache: store._anacrusisCache,
+    tempoModulationMarkers: state.tempoModulationMarkers
+  };
+  return JSON.parse(JSON.stringify(snapshot));
+}
+
 /**
  * Create a new store instance
  */
@@ -403,73 +433,18 @@ export function createStore(config: StoreConfig = {}): StoreInstance {
     recordState(): void {
       store.state.history = store.state.history.slice(0, store.state.historyIndex + 1);
 
-      const timbresForHistory = JSON.parse(JSON.stringify(store.state.timbres));
-
-      const newSnapshot: HistoryEntry = {
-        notes: JSON.parse(JSON.stringify(store.state.placedNotes)),
-        tonicSignGroups: JSON.parse(JSON.stringify(store.state.tonicSignGroups)),
-        placedChords: JSON.parse(JSON.stringify(store.state.placedChords)),
-        sixteenthStampPlacements: JSON.parse(JSON.stringify(store.state.sixteenthStampPlacements)),
-        tripletStampPlacements: JSON.parse(JSON.stringify(store.state.tripletStampPlacements || [])),
-        sixteenthThreeStampPlacements: JSON.parse(JSON.stringify(store.state.sixteenthThreeStampPlacements || [])),
-        timbres: timbresForHistory,
-        annotations: store.state.annotations ? JSON.parse(JSON.stringify(store.state.annotations)) : [],
-        lassoSelection: JSON.parse(JSON.stringify(store.state.lassoSelection))
-      };
-      store.state.history.push(newSnapshot);
+      store.state.history.push(captureHistory(store));
       store.state.historyIndex++;
       store.emit('historyChanged');
       store.saveState();
     },
 
     undo(): void {
-      if (store.state.historyIndex > 0) {
-        store.state.historyIndex--;
-        const snapshot = store.state.history[store.state.historyIndex];
-        if (!snapshot) return;
-        store.state.placedNotes = JSON.parse(JSON.stringify(snapshot.notes));
-        store.state.tonicSignGroups = JSON.parse(JSON.stringify(snapshot.tonicSignGroups));
-        store.state.sixteenthStampPlacements = JSON.parse(JSON.stringify(snapshot.sixteenthStampPlacements || []));
-        store.state.tripletStampPlacements = JSON.parse(JSON.stringify(snapshot.tripletStampPlacements || []));
-        store.state.sixteenthThreeStampPlacements = JSON.parse(JSON.stringify(snapshot.sixteenthThreeStampPlacements || []));
-        store.state.timbres = restoreTimbres(snapshot.timbres);
-        store.state.annotations = snapshot.annotations ? JSON.parse(JSON.stringify(snapshot.annotations)) : [];
-        store.emit('notesChanged');
-        store.emit('sixteenthStampPlacementsChanged');
-        store.emit('tripletStampPlacementsChanged');
-        store.emit('sixteenthThreeStampPlacementsChanged');
-        store.emit('rhythmStructureChanged');
-        if (store.state.selectedNote?.color) {
-          store.emit('timbreChanged', store.state.selectedNote.color);
-        }
-        store.emit('annotationsChanged');
-        store.emit('historyChanged');
-      }
+      restoreHistory(store.state.historyIndex - 1);
     },
 
     redo(): void {
-      if (store.state.historyIndex < store.state.history.length - 1) {
-        store.state.historyIndex++;
-        const snapshot = store.state.history[store.state.historyIndex];
-        if (!snapshot) return;
-        store.state.placedNotes = JSON.parse(JSON.stringify(snapshot.notes));
-        store.state.tonicSignGroups = JSON.parse(JSON.stringify(snapshot.tonicSignGroups));
-        store.state.sixteenthStampPlacements = JSON.parse(JSON.stringify(snapshot.sixteenthStampPlacements || []));
-        store.state.tripletStampPlacements = JSON.parse(JSON.stringify(snapshot.tripletStampPlacements || []));
-        store.state.sixteenthThreeStampPlacements = JSON.parse(JSON.stringify(snapshot.sixteenthThreeStampPlacements || []));
-        store.state.timbres = restoreTimbres(snapshot.timbres);
-        store.state.annotations = snapshot.annotations ? JSON.parse(JSON.stringify(snapshot.annotations)) : [];
-        store.emit('notesChanged');
-        store.emit('sixteenthStampPlacementsChanged');
-        store.emit('tripletStampPlacementsChanged');
-        store.emit('sixteenthThreeStampPlacementsChanged');
-        store.emit('rhythmStructureChanged');
-        if (store.state.selectedNote?.color) {
-          store.emit('timbreChanged', store.state.selectedNote.color);
-        }
-        store.emit('annotationsChanged');
-        store.emit('historyChanged');
-      }
+      restoreHistory(store.state.historyIndex + 1);
     },
 
     clearSavedState(): void {
@@ -769,6 +744,47 @@ export function createStore(config: StoreConfig = {}): StoreInstance {
     // Extracted from rhythm actions module
     ...createRhythmActions(rhythmActionCallbacks)
   };
+
+  function restoreHistory(index: number): void {
+    const state = store.state;
+    const entry = state.history[index];
+    if (!entry) return;
+
+    const snapshot: HistoryEntry = JSON.parse(JSON.stringify(entry));
+    state.historyIndex = index;
+    state.placedNotes = snapshot.notes;
+    state.placedChords = snapshot.placedChords;
+    state.tonicSignGroups = snapshot.tonicSignGroups;
+    state.sixteenthStampPlacements = snapshot.sixteenthStampPlacements;
+    state.tripletStampPlacements = snapshot.tripletStampPlacements;
+    state.sixteenthThreeStampPlacements = snapshot.sixteenthThreeStampPlacements;
+    state.annotations = snapshot.annotations;
+    state.timbres = restoreTimbres(snapshot.timbres);
+    state.macrobeatGroupings = snapshot.macrobeatGroupings;
+    state.macrobeatBoundaryStyles = snapshot.macrobeatBoundaryStyles;
+    state.hasAnacrusis = snapshot.hasAnacrusis;
+    store._anacrusisCache = snapshot.anacrusisCache;
+    state.tempoModulationMarkers = snapshot.tempoModulationMarkers;
+    if ((state.playbackStartMacrobeatIndex ?? -1) >= state.macrobeatGroupings.length) {
+      store.setPlaybackStartMacrobeat(null);
+    }
+    store.emit('anacrusisChanged', state.hasAnacrusis);
+    store.emit('tempoModulationMarkersChanged');
+    store.emit('rhythmStructureChanged');
+    store.emit('notesChanged');
+    store.emit('sixteenthStampPlacementsChanged');
+    store.emit('tripletStampPlacementsChanged');
+    store.emit('sixteenthThreeStampPlacementsChanged');
+    if (state.selectedNote?.color) store.emit('timbreChanged', state.selectedNote.color);
+    store.emit('annotationsChanged');
+    store.emit('historyChanged');
+    store.saveState();
+  }
+
+  if (!configInitialState?.history?.length) {
+    store.state.history = [captureHistory(store)];
+    store.state.historyIndex = 0;
+  }
 
   // Set up automatic persistence on key events
   if (storage) {

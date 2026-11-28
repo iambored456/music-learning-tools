@@ -42,6 +42,11 @@ export type { Annotation } from './annotations.js';
  * History entry for undo/redo
  */
 export interface HistoryEntry {
+  macrobeatGroupings: MacrobeatGrouping[];
+  macrobeatBoundaryStyles: MacrobeatBoundaryStyle[];
+  hasAnacrusis: boolean;
+  anacrusisCache?: AnacrusisCache | null;
+  tempoModulationMarkers: ModulationMarker[];
   notes: PlacedNote[];
   tonicSignGroups: TonicSignGroups;
   timbres: TimbresMap;
@@ -207,7 +212,7 @@ export interface Store {
     macrobeatIndex?: number | null
   ): string | null;
   removeModulationMarker(markerId: string, record?: boolean): void;
-  moveModulationMarker(markerId: string, measureIndex: number): void;
+  moveModulationMarker(markerId: string, measureIndex: number, xPosition?: number | null, record?: boolean): void;
   setModulationRatio(markerId: string, ratio: ModulationRatio): void;
   toggleModulationMarker(markerId: string): void;
   clearModulationMarkers(): void;

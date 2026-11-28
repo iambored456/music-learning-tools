@@ -21,7 +21,7 @@ import type {
   TonicSign,
   TonicSignGroups
 } from '@mlt/types';
-import type { ColumnMap } from '../../services/columnMapService.js';
+import { canvasToTime, timeToCanvas, createColumnMapService, getTimeBoundaryAfterMacrobeat as boundaryTimeAfter, type ColumnMap } from '../../services/columnMapService.js';
 
 /**
  * Callbacks for rhythm actions to access external services
@@ -85,30 +85,45 @@ function recomputeTonicColumns(
 /**
  * Creates rhythm action methods with dependency injection
  */
-// Default empty column map for fallback
-const EMPTY_COLUMN_MAP: ColumnMap = {
-  entries: [],
-  visualToCanvas: new Map(),
-  visualToTime: new Map(),
-  canvasToVisual: new Map(),
-  canvasToTime: new Map(),
-  timeToCanvas: new Map(),
-  timeToVisual: new Map(),
-  macrobeatBoundaries: [],
-  totalVisualColumns: 0,
-  totalCanvasColumns: 0,
-  totalTimeColumns: 0,
-  totalWidthUnmodulated: 0
-};
-
 export function createRhythmActions(callbacks: RhythmActionCallbacks = {}) {
-  const {
-    getColumnMap = () => EMPTY_COLUMN_MAP,
-    visualToTimeIndex = () => null,
-    timeIndexToVisualColumn = () => null,
-    getTimeBoundaryAfterMacrobeat = () => 0,
-    log = () => {}
-  } = callbacks;
+  const getColumnMap = callbacks.getColumnMap ?? createColumnMapService({
+    getPlacedTonicSigns: state => Object.values(state.tonicSignGroups).flat()
+  }).getColumnMap;
+  const { log = () => {} } = callbacks;
+
+  const getTimeBoundaryAfterMacrobeat = callbacks.getTimeBoundaryAfterMacrobeat ??
+    ((_state: AppState, index: number, groupings: GroupingArray) => boundaryTimeAfter(index, groupings));
+
+  function coordinates(state: AppState, groupings: GroupingArray) {
+    const layout = { ...state, macrobeatGroupings: groupings };
+    const map = getColumnMap(layout);
+    return {
+      toTime: (column: number) => callbacks.visualToTimeIndex
+        ? callbacks.visualToTimeIndex(layout, column, groupings)
+        : canvasToTime(column, map),
+      toCanvas: (time: number) => {
+        if (callbacks.timeIndexToVisualColumn) return callbacks.timeIndexToVisualColumn(layout, time, groupings);
+        return map.timeToCanvas.has(Math.floor(time)) ? timeToCanvas(time, map) : null;
+      }
+    };
+  }
+
+  function shiftNotes(state: AppState, nextGroupings: GroupingArray, boundary: number, delta: number): void {
+    const source = coordinates(state, state.macrobeatGroupings);
+    const destination = coordinates(state, nextGroupings);
+    state.placedNotes = state.placedNotes.filter(note => {
+      const start = source.toTime(note.startColumnIndex);
+      const end = source.toTime(note.endColumnIndex);
+      if (start === null || end === null || end < boundary) return true;
+      const shiftedStart = start >= boundary ? start + delta : start;
+      const nextStart = destination.toCanvas(shiftedStart);
+      const nextEnd = destination.toCanvas(Math.max(shiftedStart, end + delta));
+      if (nextStart === null || nextEnd === null) return false;
+      note.startColumnIndex = nextStart as CanvasSpaceColumn;
+      note.endColumnIndex = nextEnd as CanvasSpaceColumn;
+      return true;
+    });
+  }
 
   return {
     setAnacrusis(this: Store, enabled: boolean): void {
@@ -197,17 +212,19 @@ export function createRhythmActions(callbacks: RhythmActionCallbacks = {}) {
       const newTotalBeats = newGroupings.reduce((sum, val) => sum + val, 0);
       const timeShift = newTotalBeats - oldTotalBeats;
 
+      const source = coordinates(this.state, oldGroupings);
       this.state.hasAnacrusis = enabled;
       this.state.macrobeatGroupings = [...newGroupings];
       this.state.macrobeatBoundaryStyles = [...newBoundaryStyles];
       recomputeTonicColumns(this.state, getColumnMap);
 
       if (timeShift !== 0) {
+        const destination = coordinates(this.state, newGroupings);
         const notesToRemove: PlacedNote[] = [];
 
         this.state.placedNotes.forEach(note => {
-          const startTime = visualToTimeIndex(this.state, note.startColumnIndex, oldGroupings);
-          const endTime = visualToTimeIndex(this.state, note.endColumnIndex, oldGroupings);
+          const startTime = source.toTime(note.startColumnIndex);
+          const endTime = source.toTime(note.endColumnIndex);
 
           if (startTime === null || endTime === null) {
             return;
@@ -221,8 +238,8 @@ export function createRhythmActions(callbacks: RhythmActionCallbacks = {}) {
             return;
           }
 
-          const newStartColumn = timeIndexToVisualColumn(this.state, newStartTime, newGroupings);
-          const newEndColumn = timeIndexToVisualColumn(this.state, newEndTime, newGroupings);
+          const newStartColumn = destination.toCanvas(newStartTime);
+          const newEndColumn = destination.toCanvas(newEndTime);
 
           if (newStartColumn === null || newEndColumn === null) {
             notesToRemove.push(note);
@@ -357,36 +374,7 @@ export function createRhythmActions(callbacks: RhythmActionCallbacks = {}) {
 
       const boundaryTime = getTimeBoundaryAfterMacrobeat(this.state, index, oldGroupings);
 
-      const notesToRemove: PlacedNote[] = [];
-
-      this.state.placedNotes.forEach(note => {
-        const startTime = visualToTimeIndex(this.state, note.startColumnIndex, oldGroupings);
-        const endTime = visualToTimeIndex(this.state, note.endColumnIndex, oldGroupings);
-
-        if (startTime === null || endTime === null) {
-          return;
-        }
-
-        if (startTime >= boundaryTime) {
-          const newStartTime = startTime + delta;
-          const newEndTime = endTime + delta;
-          const newStartCol = timeIndexToVisualColumn(this.state, newStartTime, newGroupings);
-          const newEndCol = timeIndexToVisualColumn(this.state, newEndTime, newGroupings);
-          if (newStartCol !== null && newEndCol !== null) {
-            note.startColumnIndex = newStartCol as CanvasSpaceColumn;
-            note.endColumnIndex = newEndCol as CanvasSpaceColumn;
-          } else {
-            notesToRemove.push(note);
-          }
-        }
-      });
-
-      if (notesToRemove.length) {
-        notesToRemove.forEach(n => {
-          const idx = this.state.placedNotes.indexOf(n);
-          if (idx > -1) { this.state.placedNotes.splice(idx, 1); }
-        });
-      }
+      shiftNotes(this.state, newGroupings, boundaryTime, delta);
 
       this.state.macrobeatGroupings = newGroupings;
       recomputeTonicColumns(this.state, getColumnMap);
@@ -450,9 +438,10 @@ export function createRhythmActions(callbacks: RhythmActionCallbacks = {}) {
           this.state.macrobeatGroupings
         );
 
+        const source = coordinates(this.state, this.state.macrobeatGroupings);
         const notesToRemove: PlacedNote[] = [];
         this.state.placedNotes.forEach(note => {
-          const startTime = visualToTimeIndex(this.state, note.startColumnIndex, this.state.macrobeatGroupings);
+          const startTime = source.toTime(note.startColumnIndex);
           if (startTime !== null && startTime >= boundaryTime) {
             notesToRemove.push(note);
           }
@@ -591,53 +580,15 @@ export function createRhythmActions(callbacks: RhythmActionCallbacks = {}) {
       const boundaryTime = getTimeBoundaryAfterMacrobeat(this.state, measureEndIndex, this.state.macrobeatGroupings);
 
       if (timeShift !== 0) {
-        const nextMacrobeatGroupings = (() => {
-          const tmp: GroupingArray = [...this.state.macrobeatGroupings];
-          tmp.splice(measureStartIndex, oldLength, ...newGroupings);
-          return tmp;
-        })();
-
-        const notesToRemove: PlacedNote[] = [];
-
-        this.state.placedNotes.forEach(note => {
-          const startTime = visualToTimeIndex(this.state, note.startColumnIndex, this.state.macrobeatGroupings);
-          const endTime = visualToTimeIndex(this.state, note.endColumnIndex, this.state.macrobeatGroupings);
-
-          if (startTime === null || endTime === null) {
-            return;
-          }
-
-          if (startTime >= boundaryTime) {
-            const newStartTime = startTime + timeShift;
-            const newEndTime = endTime + timeShift;
-            const newStartCol = timeIndexToVisualColumn(this.state, newStartTime, nextMacrobeatGroupings);
-            const newEndCol = timeIndexToVisualColumn(this.state, newEndTime, nextMacrobeatGroupings);
-
-            if (newStartCol !== null && newEndCol !== null) {
-              note.startColumnIndex = newStartCol as CanvasSpaceColumn;
-              note.endColumnIndex = newEndCol as CanvasSpaceColumn;
-            } else {
-              notesToRemove.push(note);
-            }
-          }
-        });
-
-        if (notesToRemove.length) {
-          notesToRemove.forEach(n => {
-            const idx = this.state.placedNotes.indexOf(n);
-            if (idx > -1) { this.state.placedNotes.splice(idx, 1); }
-          });
-        }
+        const nextGroupings = [...this.state.macrobeatGroupings];
+        nextGroupings.splice(measureStartIndex, oldLength, ...newGroupings);
+        shiftNotes(this.state, nextGroupings, boundaryTime, timeShift);
       }
 
       const newGroupingsCopy = [...newGroupings];
       const newStylesArray = new Array<MacrobeatBoundaryStyle>(Math.max(newLength - 1, 0)).fill('dashed');
 
-      if (measureEndIndex < this.state.macrobeatBoundaryStyles.length) {
-        const originalFinalStyle = this.state.macrobeatBoundaryStyles[measureEndIndex] ?? 'dashed';
-        newStylesArray.push(originalFinalStyle);
-      }
-
+      // Replace only the internal boundaries. The closing barline stays in place.
       this.state.macrobeatGroupings.splice(measureStartIndex, oldLength, ...newGroupingsCopy);
       this.state.macrobeatBoundaryStyles.splice(measureStartIndex, oldLength - 1, ...newStylesArray);
 
@@ -737,19 +688,27 @@ export function createRhythmActions(callbacks: RhythmActionCallbacks = {}) {
       log('info', 'rhythmActions', `Updated modulation marker ${markerId} ratio to ${ratio}`, null, 'state');
     },
 
-    moveModulationMarker(this: Store, markerId: string, measureIndex: number): void {
+    moveModulationMarker(this: Store, markerId: string, measureIndex: number, xPosition: number | null = null, record = true): void {
       const marker = this.state.tempoModulationMarkers.find(m => m.id === markerId);
       if (!marker) {
         log('warn', 'rhythmActions', `Modulation marker not found: ${markerId}`, null, 'state');
         return;
       }
 
+      if (marker.measureIndex === measureIndex || !Number.isInteger(measureIndex) || measureIndex < 0 ||
+          (measureIndex > 0 && this.state.macrobeatBoundaryStyles[measureIndex - 1] !== 'solid') ||
+          this.state.tempoModulationMarkers.some(other => other.id !== markerId && other.measureIndex === measureIndex)) {
+        return;
+      }
       marker.measureIndex = measureIndex;
+      marker.macrobeatIndex = measureIndex - 1;
+      marker.columnIndex = null;
+      marker.xPosition = xPosition;
 
       this.state.tempoModulationMarkers.sort((a, b) => a.measureIndex - b.measureIndex);
 
       this.emit('tempoModulationMarkersChanged');
-      this.recordState();
+      if (record) this.recordState();
 
       log('info', 'rhythmActions', `Moved modulation marker ${markerId} to measure ${measureIndex}`, null, 'state');
     },

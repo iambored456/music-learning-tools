@@ -107,8 +107,7 @@
   letter-spacing: var(--typography-display-letter-spacing);
   color: var(--text-color-inverse);
   margin: 0 0 2.5rem 0;
-  opacity: 0;
-  animation: fadeInUp 0.8s ease-out 0.3s forwards;
+  opacity: 1;
 }
 
 @keyframes fadeInUp {
@@ -126,8 +125,7 @@
 .loading-progress-container {
   width: 100%;
   margin-bottom: 1.5rem;
-  opacity: 0;
-  animation: fadeInUp 0.8s ease-out 0.6s forwards;
+  opacity: 1;
 }
 
 .loading-progress-bar {
@@ -176,61 +174,6 @@
   }
 }
 
-#app-loading-screen.is-prejs-loading .loading-progress-bar {
-  height: 6px;
-  border-radius: 999px;
-}
-
-#app-loading-screen.is-prejs-loading .loading-progress-fill {
-  width: 38%;
-  min-width: 72px;
-  transition: none;
-  animation: preJsProgressTravel 1.65s cubic-bezier(0.65, 0, 0.35, 1) infinite;
-  transform-origin: left center;
-}
-
-#app-loading-screen.is-prejs-loading .loading-progress-fill::after {
-  background: linear-gradient(
-    90deg,
-    transparent,
-    rgba(255, 255, 255, 0.55),
-    transparent
-  );
-  animation: preJsProgressGlow 1.65s ease-in-out infinite;
-}
-
-@keyframes preJsProgressTravel {
-  0% {
-    transform: translateX(-125%) scaleX(0.65);
-    opacity: 0.45;
-  }
-
-  45% {
-    opacity: 1;
-  }
-
-  100% {
-    transform: translateX(285%) scaleX(1.1);
-    opacity: 0.45;
-  }
-}
-
-@keyframes preJsProgressGlow {
-  0% {
-    transform: translateX(-100%);
-    opacity: 0.45;
-  }
-
-  50% {
-    opacity: 1;
-  }
-
-  100% {
-    transform: translateX(100%);
-    opacity: 0.45;
-  }
-}
-
 .loading-progress-text {
   font-family: var(--typography-diagnostic-font-family);
   font-size: var(--typography-diagnostic-font-size);
@@ -248,8 +191,7 @@
   line-height: var(--typography-small-body-line-height);
   letter-spacing: var(--typography-small-body-letter-spacing);
   color: color-mix(in srgb, var(--text-color-inverse) 60%, transparent);
-  opacity: 0;
-  animation: fadeInUp 0.8s ease-out 0.9s forwards;
+  opacity: 1;
   min-height: 1.5rem;
   transition: color 0.3s ease;
 }

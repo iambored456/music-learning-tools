@@ -27,19 +27,13 @@ class LoadingManager {
   };
   private diagnostics: string[] = [];
 
-  private enterAppLoadingState(): void {
-    if (!this.loadingScreen) {return;}
+  private get host() {
+    return window as Window & { __clearStage1Progress?: (completed?: boolean) => void };
+  }
 
-    this.loadingScreen.classList.remove('is-prejs-loading');
-    this.loadingScreen.classList.add('is-app-loading');
-
-    if (this.progressBar) {
-      this.progressBar.style.width = '0%';
-    }
-
-    if (this.progressText) {
-      this.progressText.textContent = '0%';
-    }
+  private stopEstimate(completed: boolean): void {
+    this.host.__clearStage1Progress?.(completed);
+    delete this.host.__clearStage1Progress;
   }
 
   /**
@@ -82,7 +76,6 @@ class LoadingManager {
     this.progressBar = this.loadingScreen.querySelector<HTMLElement>('#loading-progress-fill');
     this.progressText = this.loadingScreen.querySelector<HTMLElement>('#loading-progress-text');
     this.statusText = this.loadingScreen.querySelector<HTMLElement>('#loading-status');
-    this.enterAppLoadingState();
   }
 
   /**
@@ -109,15 +102,11 @@ class LoadingManager {
    * Update progress display.
    */
   private updateProgress(): void {
-    if (!this.progressBar || !this.progressText) {return;}
+    if (this.host.__clearStage1Progress || !this.progressBar || !this.progressText) {return;}
 
     const progress = this.totalTasks > 0 ? (this.completedTasks / this.totalTasks) * 100 : 0;
     this.progressBar.style.width = `${progress}%`;
     this.progressText.textContent = `${Math.floor(progress)}%`;
-
-    if (progress >= 100) {
-      this.completeLoading();
-    }
   }
 
   async nextFrame(timeoutMs = 200): Promise<void> {
@@ -161,6 +150,9 @@ class LoadingManager {
    * Finish loading and remove the loading screen.
    */
   completeLoading(): void {
+    this.stopEstimate(true);
+    if (this.progressBar) this.progressBar.style.width = '100%';
+    if (this.progressText) this.progressText.textContent = '100%';
     const screens = Array.from(document.querySelectorAll<HTMLElement>('#app-loading-screen'));
     if (screens.length === 0) {
       return;
@@ -180,6 +172,7 @@ class LoadingManager {
    * Show error message on loading screen.
    */
   showError(error: Error | unknown): void {
+    this.stopEstimate(false);
     if (this.statusText) {
       const message = error instanceof Error ? error.message : String(error);
       this.statusText.textContent = `Error: ${message}`;

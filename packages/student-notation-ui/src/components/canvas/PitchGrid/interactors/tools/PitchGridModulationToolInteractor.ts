@@ -15,7 +15,6 @@ interface MeasureBoundary {
 }
 
 export class PitchGridModulationToolInteractor {
-  private isDragging = false;
   private draggedModulationMarker: ModulationMarker | null = null;
   private lastModulationHoverResult: ReturnType<typeof hitTestModulationMarker> | null = null;
 
@@ -36,7 +35,6 @@ export class PitchGridModulationToolInteractor {
     }
 
     if (hitResult.type === 'barline' && hitResult.canDrag) {
-      this.isDragging = true;
       this.draggedModulationMarker = marker;
       document.body.style.cursor = getModulationMarkerCursor(hitResult);
       return true;
@@ -86,14 +84,12 @@ export class PitchGridModulationToolInteractor {
     return true;
   }
 
-  handleMouseMove(actualX: number): boolean {
-    if (!this.isDragging || !this.draggedModulationMarker) {
-      return false;
-    }
+  handleMouseMove(actualX: number, findNearestMeasureBoundary: (x: number) => MeasureBoundary | null): boolean {
+    const marker = this.draggedModulationMarker;
+    if (!marker) return false;
 
-    const baseMicrobeatPx = store.state.baseMicrobeatPx || store.state.cellWidth || 40;
-    const snappedX = Math.round(actualX / baseMicrobeatPx) * baseMicrobeatPx;
-    store.moveModulationMarker(this.draggedModulationMarker.id, snappedX);
+    const boundary = findNearestMeasureBoundary(actualX);
+    if (boundary) store.moveModulationMarker(marker.id, boundary.measureIndex, boundary.xPosition, false);
     return true;
   }
 
@@ -138,11 +134,14 @@ export class PitchGridModulationToolInteractor {
   }
 
   handleMouseUp(): boolean {
-    if (!this.isDragging) {
+    const original = this.draggedModulationMarker;
+    if (!original) {
       return false;
     }
 
-    this.isDragging = false;
+    const moved = store.state.tempoModulationMarkers.find(marker => marker.id === original.id);
+    if (moved && moved.measureIndex !== original.measureIndex) store.recordState();
+    document.body.style.cursor = 'default';
     this.draggedModulationMarker = null;
     return true;
   }

@@ -11,7 +11,7 @@ vi.mock('tone', () => ({
 afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); });
 
 describe('individual sixteenth transport scheduling', () => {
-  it('uses zero-time tonic columns and tempo modulation for fractional endpoints', () => {
+  it('aligns individual notes, sixteenth stamps and triplets after tonic columns and modulation', () => {
     vi.useFakeTimers();
     const state = {
       tempo: 120, columnWidths: [1, 1, 1, 1, 1, 1], cellWidth: 40,
@@ -21,6 +21,13 @@ describe('individual sixteenth transport scheduling', () => {
         startColumnIndex: 4.5, endColumnIndex: 4.5, durationMicrobeats: 0.5 }]
     } as unknown as TransportState;
     const config = { synthEngine: {}, stateCallbacks: { getState: () => state,
+      timeToCanvas: (time: number) => time < 2 ? time : time + 2,
+      getStampPlaybackData: () => [{ sixteenthStampId: 1, startTimeIndex: 2, row: 0, color: 'blue' }],
+      getStampScheduleEvents: () => [{ type: 'diamond', slot: 1, rowOffset: 0 }],
+      getThreeStampPlaybackData: () => [{ sixteenthThreeStampId: 1, startTimeIndex: 2, row: 0, color: 'blue' }],
+      getThreeStampScheduleEvents: () => [{ type: 'diamond', slot: 1, rowOffset: 0 }],
+      getTripletPlaybackData: () => [{ tripletStampId: 1, startTimeIndex: 2, row: 0, color: 'blue' }],
+      getTripletScheduleEvents: () => [{ type: 'triplet-eighth', slot: 2, rowOffset: 0 }],
       getPlacedTonicSigns: () => [{ columnIndex: 2 }], getTonicSpanColumnIndices: () => new Set([2, 3]),
       getMacrobeatInfo: () => ({ startColumn: 0, endColumn: 2 }) },
       eventCallbacks: { on: vi.fn(), emit: vi.fn() }, drumManager: { reset: vi.fn() } } as unknown as TransportConfig;
@@ -29,7 +36,10 @@ describe('individual sixteenth transport scheduling', () => {
     service.handleStateChange();
     vi.runOnlyPendingTimers();
     const times: number[] = vi.mocked(Tone.Transport.schedule).mock.calls.map((call: unknown[]) => Number(call[1]));
-    expect(times).toEqual([0.75, 1]);
+    expect(times.slice(0, 4)).toEqual([0.75, 1, 0.75, 1]);
+    expect(times[4]).toBeCloseTo(0.5 + 2 / 3);
+    expect(times[5]).toBeCloseTo(1.5);
+    expect(times.slice(6)).toEqual([0.75, 1]);
   });
 
   it.each([60, 120, 180])('schedules half-column attacks and releases at %s BPM', tempo => {
