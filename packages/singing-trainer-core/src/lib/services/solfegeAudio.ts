@@ -37,7 +37,7 @@ export class SolfegeAudio {
     ]);
   }
 
-  schedule(line: SolfegeLine, tonicMidi: number, bpm: number, countIn: number, melody: boolean, drums: boolean, tuning: SolfegeTuningMode = 'just'): void {
+  schedule(line: SolfegeLine, tonicMidi: number, bpm: number, countIn: number, melody: boolean, drums: boolean, tuning: SolfegeTuningMode = 'just', followPlayhead = false): void {
     if (this.cancelled) return;
     const secondsPerBeat = 60 / bpm;
     this.started = Tone.immediate() + 0.1;
@@ -47,8 +47,10 @@ export class SolfegeAudio {
       cue?.start(this.started + beat * secondsPerBeat);
     }
     this.setDrums(drums);
-    for (const beat of line.barlines) {
-      this.drum?.start(origin + beat * secondsPerBeat);
+    if (!followPlayhead) {
+      for (const beat of line.barlines) {
+        this.drum?.start(origin + beat * secondsPerBeat);
+      }
     }
     if (melody) {
       for (const note of line.notes) {
@@ -60,6 +62,10 @@ export class SolfegeAudio {
   }
 
   get elapsedSeconds(): number { return Tone.immediate() - this.started; }
+
+  playBarClick(): void {
+    this.drum?.start(Tone.immediate());
+  }
 
   /** Both parts share the count-in and clock, with independent live volume controls. */
   scheduleVoices(voices: PracticeVoice[], tonicMidi: number, bpm: number, countIn: number, enabledVoiceIds: readonly string[], tuning: SolfegeTuningMode): void {

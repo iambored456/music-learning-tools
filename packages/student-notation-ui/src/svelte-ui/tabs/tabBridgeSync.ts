@@ -132,7 +132,7 @@ function stabilizePresetTabButtonWidths(): void {
 }
 
 function stabilizeMainTabButtonWidths(): void {
-  const buttonNodes = Array.from(document.querySelectorAll('.tab-sidebar .tab-button')) as HTMLElement[];
+  const buttonNodes = Array.from(document.querySelectorAll<HTMLElement>('.tab-sidebar .tab-button:not([data-limited-hidden])'));
   if (buttonNodes.length === 0) {
     return;
   }

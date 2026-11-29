@@ -261,6 +261,7 @@
 	}
 
 	.pitch-wheel-option {
+		flex-shrink: 0;
 		width: 100%;
 		text-align: center;
 		height: 40px;

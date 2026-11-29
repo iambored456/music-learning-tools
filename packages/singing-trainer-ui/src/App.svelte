@@ -4,15 +4,14 @@
    *
    * Main application layout for the Singing Trainer.
    */
-  import { onMount, onDestroy, untrack } from 'svelte';
+  import { onMount, onDestroy, tick, untrack } from 'svelte';
   import SolfegeRows from './lib/components/SolfegeRows.svelte';
-  import { FABER_PRACTICE, type VoicePracticeExercise } from '@mlt/singing-trainer-core/services/faberPractice.js';
+  import { AMAZING_GRACE_PRACTICE, BICINIA_PRACTICE, type VoicePracticeExercise } from '@mlt/singing-trainer-core/services/faberPractice.js';
   import type { SolfegeExercise } from './lib/solfegeExercises.js';
   import {
     SingingCanvas,
-    StartButton,
     MicInputSelector,
-    PitchReadout,
+    SpeakingPitchPanel,
     UserSettingsControls,
     DroneControls,
     ExerciseControls,
@@ -34,24 +33,29 @@
   import { exerciseState } from '@mlt/singing-trainer-core/stores/exerciseState.svelte.js';
   import { overdubState } from '@mlt/singing-trainer-core/stores/overdubState.svelte.js';
   import { startDetection, stopDetection } from '@mlt/singing-trainer-core/services/pitchDetection.js';
+  import { stopDrone } from '@mlt/singing-trainer-core/services/droneAudio.js';
   import { AudioPreview } from '@mlt/singing-trainer-core/services/audioPreview.js';
   import { getKeyboardDegreePitch } from '@mlt/singing-trainer-core/services/keyboardShortcuts.js';
   import { ensureLessonTemplatesRegistered } from './lib/lessonTemplates.js';
-  import homeIconUrl from './lib/assets/home-icon.svg?url';
   import settingsIconUrl from './lib/assets/settings-icon.svg?url';
 
   const hubHref = import.meta.env.BASE_URL;
 
   // Calibration wizard state
   let showCalibrationWizard = $state(false);
+  let calibrationTrigger: HTMLElement | null = null;
   type ColorTheme = 'light' | 'dark';
   const THEME_STORAGE_KEY = 'mlt-singing-trainer-theme';
 
   let showSettings = $state(false);
   let sidebarCollapsed = $state(false);
+  let showLanding = $state(false);
+  const sidebarHidden = $derived(showLanding || sidebarCollapsed);
   let solfegeExercise = $state<SolfegeExercise | VoicePracticeExercise | null>(null);
   let lessonOpen = $state(false);
   const hasOpenActivity = $derived(lessonOpen || solfegeExercise !== null || overdubExerciseState.state.isActive);
+  const usesExerciseLegend = $derived(solfegeExercise !== null
+    || (overdubExerciseState.state.isActive && overdubExerciseState.state.template?.category === 'bicinia'));
   const canOpenSolfegeRows = $derived(
     !exerciseState.state.isActive && !overdubExerciseState.state.isActive
       && !highwayState.state.isPlaying
@@ -63,11 +67,38 @@
   let shortcutDronePreview: AudioPreview | null = null;
   let shortcutSpaceHeld = false;
 
-  let activityLaunch: HTMLButtonElement | undefined = $state();
+  let landingButton: HTMLButtonElement | undefined = $state();
+  let sidebarToggle: HTMLButtonElement | undefined = $state();
+  let microphoneStartId = 0;
 
-  function handleOpenActivityChooser() {
-    ensureLessonTemplatesRegistered();
-    chooserState.show();
+  async function startMicrophone(): Promise<void> {
+    const startId = ++microphoneStartId;
+    try {
+      await startDetection();
+      if (startId !== microphoneStartId) return;
+      appState.setDetecting(true);
+    } catch (error) {
+      if (startId !== microphoneStartId) return;
+      appState.setDetecting(false);
+      console.warn('[App] Could not start mic detection; use Start in Input to retry.', error);
+    }
+  }
+
+  function enterTrainer(): void {
+    if (!showLanding) return;
+    showLanding = false;
+    void startMicrophone();
+  }
+
+  async function handleChooserClose(): Promise<void> {
+    if (!showLanding) return;
+    enterTrainer();
+    await tick();
+    if (!hasOpenActivity) focusSidebarNavigation();
+  }
+
+  function focusSidebarNavigation(): void {
+    (sidebarCollapsed ? sidebarToggle : landingButton)?.focus();
   }
 
   // Exercise Controls component reference
@@ -76,11 +107,6 @@
     handleExerciseStart: (exerciseId: string, settings: Record<string, number | boolean>) => void;
     handleLessonClose: () => void;
   } | undefined;
-
-  function handleActivityClose() {
-    closeCurrentActivity();
-    activityLaunch?.focus();
-  }
 
   function closeCurrentActivity() {
     solfegeExercise = null;
@@ -93,16 +119,37 @@
     }
   }
 
+  function showLandingChooser(): void {
+    ensureLessonTemplatesRegistered();
+    showLanding = true;
+    chooserState.show();
+  }
+
+  $effect(() => {
+    if (showLanding && appState.state.drone.isPlaying) untrack(stopDrone);
+  });
+
+  function returnToLanding(): void {
+    closeCurrentActivity();
+    releaseAllShortcuts();
+    microphoneStartId += 1;
+    stopDetection();
+    appState.setDetecting(false);
+    stopDrone();
+    showLandingChooser();
+  }
+
   function openCalibrationWizard() {
+    calibrationTrigger = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     showCalibrationWizard = true;
   }
 
-  function handleCalibrationComplete() {
+  async function closeCalibrationWizard(): Promise<void> {
+    const trigger = calibrationTrigger;
+    calibrationTrigger = null;
     showCalibrationWizard = false;
-  }
-
-  function handleCalibrationCancel() {
-    showCalibrationWizard = false;
+    await tick();
+    trigger?.focus();
   }
 
   // Reactive state for Ultrastar
@@ -308,18 +355,20 @@
     appState.setCenterGridOnSpeakingPitch(true);
     appState.setCenterColorsOnSpeakingPitch(true);
 
-    // Auto-start microphone pitch detection by default on app startup.
-    try {
-      await startDetection();
-      appState.setDetecting(true);
-    } catch (error) {
-      appState.setDetecting(false);
-      console.warn('[App] Auto-start mic detection failed; user can start manually.', error);
+    if (wasHandoff || handoffState.state.error) {
+      void startMicrophone();
+    } else {
+      showLandingChooser();
     }
   });
 
   // Clean up on unmount
   onDestroy(() => {
+    microphoneStartId += 1;
+    if (showLanding) {
+      chooserState.hide();
+      chooserState.resetSelection();
+    }
     releaseAllShortcuts();
     stopDetection();
     void overdubState.dispose();
@@ -346,6 +395,7 @@
    * Handle starting a lesson from the chooser modal
    */
   function handleLessonStart(lessonId: string, settings: Record<string, number | boolean>) {
+    enterTrainer();
     closeCurrentActivity();
     exerciseControlsRef?.handleLessonStart(lessonId, settings);
   }
@@ -354,9 +404,19 @@
    * Handle starting an exercise from the exercise chooser modal
    */
   function handleExerciseStart(exerciseId: string, settings: Record<string, number | boolean>) {
+    enterTrainer();
     closeCurrentActivity();
-    if (exerciseId === FABER_PRACTICE.id) {
-      solfegeExercise = FABER_PRACTICE;
+    const bicinium = BICINIA_PRACTICE.find(exercise => exercise.id === exerciseId);
+    if (bicinium) {
+      solfegeExercise = bicinium;
+      return;
+    }
+    if (exerciseId === AMAZING_GRACE_PRACTICE.id) {
+      solfegeExercise = {
+        ...AMAZING_GRACE_PRACTICE,
+        tempo: typeof settings.tempo === 'number' ? settings.tempo : AMAZING_GRACE_PRACTICE.tempo,
+        waitForInput: typeof settings.waitForInput === 'boolean' ? settings.waitForInput : AMAZING_GRACE_PRACTICE.waitForInput,
+      };
       return;
     }
     exerciseControlsRef?.handleExerciseStart(exerciseId, settings);
@@ -366,6 +426,7 @@
    * Load recording exercises selected in the shared chooser.
    */
   function handleWorkshopStart(exerciseId: string, settings: Record<string, number | boolean>) {
+    enterTrainer();
     closeCurrentActivity();
     ensureLessonTemplatesRegistered();
     overdubExerciseState.loadExercise(exerciseId, settings);
@@ -386,14 +447,18 @@
     </div>
   {/if}
 
-  <main class="main">
-    <aside class="sidebar sidebar--left" class:sidebar--collapsed={sidebarCollapsed}>
+  <main class="main" inert={showLanding || showCalibrationWizard}>
+    <aside class="sidebar sidebar--left" class:sidebar--collapsed={sidebarHidden}>
       <div class="sidebar-header">
         <div class="sidebar-title-row">
           <div class="sidebar-nav-actions">
-            <a class="header-icon-control" href={hubHref} aria-label="Back to home" title="Back to home">
-              <span class="header-icon" aria-hidden="true" style={`--header-icon-url: url("${homeIconUrl}")`}></span>
-            </a>
+            <button bind:this={landingButton} class="header-icon-control" type="button" aria-label="Return to Singing Trainer landing page"
+              title="Return to landing page" onclick={returnToLanding}>
+              <svg width="24" height="24" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+                stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M3 21h18M6 21V5l9-2v18M15 5h3v16M11.5 12h.5" />
+              </svg>
+            </button>
             <button
               class="header-icon-control"
               type="button"
@@ -413,11 +478,12 @@
           </div>
           <h1 class="sidebar-title">Singing Trainer</h1>
           <button
+            bind:this={sidebarToggle}
             class="header-icon-control sidebar-toggle"
             type="button"
             aria-label={sidebarCollapsed ? 'Show sidebar' : 'Hide sidebar'}
             title={sidebarCollapsed ? 'Show sidebar' : 'Hide sidebar'}
-            aria-expanded={!sidebarCollapsed}
+            aria-expanded={!sidebarHidden}
             aria-controls="singing-trainer-sidebar-content"
             onclick={() => (sidebarCollapsed = !sidebarCollapsed)}
           >
@@ -427,7 +493,22 @@
           </button>
         </div>
       </div>
-      <div id="singing-trainer-sidebar-content" class="sidebar-content" hidden={sidebarCollapsed}>
+      <div id="singing-trainer-sidebar-content" class="sidebar-content" hidden={sidebarHidden}>
+        <section class="sidebar-settings-panels" aria-label="Singing Trainer controls">
+          <section class="sidebar-settings-panel" aria-label="Microphone input">
+            <MicInputSelector />
+          </section>
+
+          <SpeakingPitchPanel onCalibrate={openCalibrationWizard} showZoom={!hasOpenActivity} />
+
+          <section class="sidebar-settings-panel" aria-labelledby="drone-controls-title">
+            <h2 id="drone-controls-title" class="sidebar-settings-title">Drone Controls</h2>
+            <DroneControls />
+          </section>
+
+          <UserSettingsControls showPitchLabelOptions={!usesExerciseLegend} />
+        </section>
+
         {#if hasImportedSnapshot}
           <div class="handoff-controls">
             <div class="transposition-control">
@@ -443,39 +524,9 @@
           </div>
         {/if}
 
-      <section class="sidebar-settings-panels" aria-label="Singing Trainer controls">
-        <section class="sidebar-settings-panel" aria-labelledby="mic-settings-title">
-          <div class="mic-header-row">
-            <h2 id="mic-settings-title" class="sidebar-settings-title">Microphone</h2>
-            <StartButton compact={true} />
-          </div>
-          <div class="sidebar-settings-stack">
-            <PitchReadout compact={true} showHint={false} />
-            <MicInputSelector />
-          </div>
+        <section aria-label="Exercise controls">
+          <ExerciseControls bind:this={exerciseControlsRef} bind:lessonOpen />
         </section>
-
-        <UserSettingsControls onCalibrate={openCalibrationWizard} />
-
-        <section class="sidebar-settings-panel" aria-labelledby="drone-controls-title">
-          <h2 id="drone-controls-title" class="sidebar-settings-title">Drone Controls</h2>
-          <DroneControls />
-        </section>
-      </section>
-
-      <section class="activity-controls" aria-label="Lessons and exercises">
-        <div class="activity-actions">
-          <button bind:this={activityLaunch} class="activity-launch" type="button"
-            aria-haspopup="dialog" aria-expanded={chooserState.state.isVisible} onclick={handleOpenActivityChooser}>
-            Lessons &amp; Exercises
-          </button>
-          {#if hasOpenActivity}
-            <button class="activity-close" type="button" aria-label="Exit current lesson or exercise"
-              title="Exit current lesson or exercise" onclick={handleActivityClose}>&times;</button>
-          {/if}
-        </div>
-        <ExerciseControls bind:this={exerciseControlsRef} bind:lessonOpen />
-      </section>
 
       {#if hasImportedSnapshot}
         <div class="control-group">
@@ -505,14 +556,13 @@
           <SolfegeRows
             exercise={solfegeExercise}
             {shortcutHighlightMidis}
-            onclose={() => (solfegeExercise = null)}
           />
         {/key}
       {:else}
       <ExerciseBuilderToolbar visible={showExerciseBuilderToolbar} />
       <OverdubBuilderToolbar visible={showOverdubBuilderToolbar} />
       <div class="canvas-main">
-        <SingingCanvas {theme} {shortcutHighlightMidis} />
+        <SingingCanvas {theme} {shortcutHighlightMidis} landingPreview={showLanding} />
       </div>
       {/if}
     </section>
@@ -522,12 +572,18 @@
   <div id="lesson-avatar-mount" class="avatar-mount"></div>
 
   <ExerciseChooserModal
+    landing={showLanding}
+    homeHref={hubHref}
+    suspended={showCalibrationWizard}
+    oncalibrate={openCalibrationWizard}
+    onclose={handleChooserClose}
     onstart={handleLessonStart}
     onexercisestart={handleExerciseStart}
     onworkshopstart={handleWorkshopStart}
     canStartSolfege={canOpenSolfegeRows || hasOpenActivity}
     onsolfegestart={(exercise) => {
       if (!canOpenSolfegeRows && !hasOpenActivity) return;
+      enterTrainer();
       closeCurrentActivity();
       solfegeExercise = exercise;
     }}
@@ -539,8 +595,8 @@
   <!-- Calibration Wizard Modal -->
   {#if showCalibrationWizard}
     <CalibrationWizard
-      onComplete={handleCalibrationComplete}
-      onCancel={handleCalibrationCancel}
+      onComplete={closeCalibrationWizard}
+      onCancel={closeCalibrationWizard}
     />
   {/if}
 
@@ -617,6 +673,12 @@
     border-radius: var(--radius-sm);
   }
 
+  .header-icon-control.sidebar-toggle:hover {
+    color: var(--color-text);
+    border-color: var(--color-secondary);
+    background: var(--color-control);
+  }
+
   .sidebar-toggle:focus-visible {
     outline: 2px solid var(--color-primary);
     outline-offset: 2px;
@@ -663,7 +725,7 @@
   }
 
   .header-icon-control:hover,
-  .header-icon-control[aria-expanded='true'] {
+  .header-icon-control[aria-controls='settings-menu'][aria-expanded='true'] {
     color: #fff;
     border-color: rgba(95, 149, 255, 0.65);
     background: rgba(95, 149, 255, 0.18);
@@ -738,28 +800,6 @@
     letter-spacing: 0.05em;
     text-transform: uppercase;
     text-align: center;
-  }
-
-  .sidebar-settings-stack {
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-sm);
-    width: 100%;
-    min-width: 0;
-  }
-
-  .mic-header-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    gap: var(--spacing-sm);
-    width: 100%;
-    min-width: 0;
-  }
-
-  .mic-header-row :global(.start-button) {
-    flex: 0 0 auto;
-    width: auto;
   }
 
   .canvas-main {
@@ -856,67 +896,6 @@
   .import-value {
     color: var(--color-text);
     font-weight: 600;
-  }
-
-  .activity-controls {
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-sm);
-    width: 100%;
-  }
-
-  .activity-actions {
-    display: flex;
-    align-items: stretch;
-    gap: var(--spacing-xs);
-  }
-
-  .activity-launch {
-    flex: 1;
-    min-width: 0;
-    padding: var(--spacing-sm) var(--spacing-md);
-    border: none;
-    border-radius: var(--radius-md);
-    background: var(--color-primary);
-    color: white;
-    font-size: var(--font-size-sm);
-    font-weight: 600;
-    cursor: pointer;
-  }
-
-  .activity-launch:hover {
-    background: var(--color-primary-dark);
-  }
-
-  .activity-launch:focus-visible {
-    outline: 2px solid var(--color-primary);
-    outline-offset: 2px;
-  }
-
-  .activity-close {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex: 0 0 auto;
-    width: 28px;
-    min-height: 32px;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius-sm);
-    background: var(--color-control);
-    color: var(--color-text);
-    font-size: 20px;
-    line-height: 1;
-    cursor: pointer;
-  }
-
-  .activity-close:hover {
-    border-color: var(--color-primary);
-    color: var(--color-primary);
-  }
-
-  .activity-close:focus-visible {
-    outline: 2px solid var(--color-primary);
-    outline-offset: 2px;
   }
 
   @media (max-width: 900px) {

@@ -22,6 +22,12 @@ import type {
 
 const LOOP_EPSILON = 1e-4;
 
+export function getPlaybackStartTick(seconds: number): `${number}i` {
+  // Tone stores events on the preceding whole tick and adds the fractional
+  // remainder when invoking them. Starting after that tick can skip the attack.
+  return `${Math.floor(Tone.Transport.toTicks(seconds))}i`;
+}
+
 /**
  * Configuration for time map calculator instance
  */
@@ -296,7 +302,7 @@ export function createTimeMapCalculator(config: TimeMapCalculatorConfig): TimeMa
       configuredLoopEnd = safeEnd;
 
       if (Tone?.Transport) {
-        Tone.Transport.loopStart = safeStart;
+        Tone.Transport.loopStart = getPlaybackStartTick(safeStart);
         Tone.Transport.loopEnd = safeEnd;
       }
     },
@@ -319,10 +325,11 @@ export function createTimeMapCalculator(config: TimeMapCalculatorConfig): TimeMa
       if (configuredLoopEnd > configuredLoopStart) {
         const loopStartSeconds = Tone.Time(Tone.Transport.loopStart).toSeconds();
         const loopEndSeconds = Tone.Time(Tone.Transport.loopEnd).toSeconds();
-        const loopStartDiff = Math.abs(loopStartSeconds - configuredLoopStart);
+        const startTick = getPlaybackStartTick(configuredLoopStart);
+        const loopStartDiff = Math.abs(loopStartSeconds - Tone.Time(startTick).toSeconds());
         const loopEndDiff = Math.abs(loopEndSeconds - configuredLoopEnd);
         if (loopStartDiff > LOOP_EPSILON || loopEndDiff > LOOP_EPSILON) {
-          Tone.Transport.loopStart = configuredLoopStart;
+          Tone.Transport.loopStart = startTick;
           Tone.Transport.loopEnd = configuredLoopEnd;
         }
         if (Tone.Transport.loop !== isLooping) {

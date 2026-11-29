@@ -1,7 +1,9 @@
 <script lang="ts">
   import { onDestroy, onMount } from 'svelte';
-  import { getPitchByMidi } from '@mlt/pitch-data';
+  import { fullRowData, getPitchByMidi } from '@mlt/pitch-data';
+  import { PitchWheel, createWheelOptions } from '@mlt/ui-components/pitch-wheels';
   import { speakingPitchStore } from '@mlt/singing-trainer-core/calibration/speakingPitchStore.svelte.js';
+  import { preferencesStore } from '@mlt/singing-trainer-core/stores/preferencesStore.svelte.js';
   import {
     CALIBRATION_PHRASES,
     DEFAULT_CALIBRATION_CONFIG,
@@ -22,7 +24,13 @@
   const AUTO_STOP_SILENCE_MS = 2000;
   const UI_REFRESH_MS = 100;
   const sampleLines = CALIBRATION_PHRASES[0].split('\n');
+  const manualPitchOptions = createWheelOptions(fullRowData);
+  const savedMidi = Math.round(preferencesStore.speakingPitchMidi ?? 60);
+  const savedPitchIndex = manualPitchOptions.findIndex(({ midi }) => midi !== undefined && midi <= savedMidi);
 
+  let manualPitchIndex = $state(savedPitchIndex === -1 ? manualPitchOptions.length - 1 : savedPitchIndex);
+  let manualSaveError = $state(false);
+  let closeButton: HTMLButtonElement;
   let isRecording = $state(false);
   let elapsedMs = $state(0);
   let sampleCount = $state(0);
@@ -46,6 +54,7 @@
 
   onMount(() => {
     speakingPitchStore.start();
+    closeButton.focus();
   });
 
   onDestroy(() => {
@@ -150,6 +159,17 @@
     if (speakingPitchStore.save()) onComplete();
   }
 
+  function saveManualPitch(): void {
+    const midi = manualPitchOptions[manualPitchIndex]?.midi;
+    if (midi === undefined) return;
+
+    manualSaveError = !preferencesStore.setSpeakingPitch({
+      speakingPitchMidi: midi,
+      speakingPitchLastCalibratedAt: new Date().toISOString(),
+    });
+    if (!manualSaveError) onComplete();
+  }
+
   function handleClose(): void {
     discardRecording = true;
     recorder?.abort();
@@ -161,14 +181,16 @@
   }
 
   function handleKeydown(event: KeyboardEvent): void {
-    if (event.key === 'Escape') handleClose();
+    if (event.key !== 'Escape') return;
+    event.stopPropagation();
+    handleClose();
   }
 </script>
 
 <!-- svelte-ignore a11y_no_static_element_interactions -->
 <div class="calibration-overlay" onclick={handleOverlayClick} onkeydown={handleKeydown} role="presentation">
   <div class="calibration-panel" role="dialog" aria-modal="true" aria-labelledby="calibration-title" tabindex="-1">
-    <button class="close-button" type="button" onclick={handleClose} aria-label="Close calibration">
+    <button bind:this={closeButton} class="close-button" type="button" onclick={handleClose} aria-label="Close calibration">
       &times;
     </button>
 
@@ -259,6 +281,26 @@
         <button class="primary-button" type="button" onclick={retryRecording}>Try Again</button>
       </div>
     {/if}
+
+    {#if !isRecording}
+      <section class="manual-pitch-panel" aria-labelledby="manual-pitch-title">
+        <h3 class="preview-title" id="manual-pitch-title">Know your speaking pitch? Enter it below</h3>
+        <div class="manual-pitch-selector">
+          <PitchWheel options={manualPitchOptions} bind:selectedIndex={manualPitchIndex}
+            wheelHeight={88} ariaLabel="Speaking pitch" />
+          <div class="manual-pitch-steps">
+            <button class="secondary-button pitch-step" type="button" aria-label="Raise speaking pitch"
+              disabled={manualPitchIndex === 0} onclick={() => manualPitchIndex--}>&uarr;</button>
+            <button class="secondary-button pitch-step" type="button" aria-label="Lower speaking pitch"
+              disabled={manualPitchIndex === manualPitchOptions.length - 1} onclick={() => manualPitchIndex++}>&darr;</button>
+          </div>
+        </div>
+        <button class="primary-button" type="button" onclick={saveManualPitch}>Save Speaking Pitch</button>
+        {#if manualSaveError}
+          <div class="error-popup" role="alert">Speaking pitch could not be saved. Try again.</div>
+        {/if}
+      </section>
+    {/if}
   </div>
 </div>
 
@@ -323,7 +365,8 @@
 
   .sample-card,
   .recording-track,
-  .preview-panel {
+  .preview-panel,
+  .manual-pitch-panel {
     border: 1px solid var(--color-border);
     border-radius: 12px;
     background: var(--color-panel);
@@ -490,11 +533,37 @@
     background: currentColor;
   }
 
-  .preview-panel {
+  .preview-panel,
+  .manual-pitch-panel {
     display: flex;
     flex-direction: column;
     gap: 10px;
     padding: 14px;
+  }
+
+  .manual-pitch-panel {
+    align-items: center;
+  }
+
+  .manual-pitch-selector,
+  .manual-pitch-steps {
+    display: flex;
+    gap: 6px;
+  }
+
+  .manual-pitch-steps {
+    flex-direction: column;
+    justify-content: center;
+  }
+
+  .secondary-button.pitch-step {
+    width: 36px;
+    height: 36px;
+    padding: 0;
+  }
+
+  .pitch-step:disabled {
+    opacity: 0.45;
   }
 
   .preview-title {

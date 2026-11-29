@@ -74,6 +74,7 @@ describe('Speaking Pitch exercise anchoring', () => {
       expect(validateTemplate(FEELING_THIS).valid).toBe(true);
       mocks.preferences.speakingPitchMidi = 60;
       overdubExerciseState.loadExercise(FEELING_THIS.id);
+      expect(overdubExerciseState.usesLockedSquareGrid).toBe(true);
       const sourcePitches = FEELING_THIS.config.voices.flatMap(voice => voice.notes.map(note => note.midiPitch)).sort((a, b) => a - b);
       const pitches = overdubExerciseState.state.allTargetNotes.map(note => note.midi!).sort((a, b) => a - b);
       expect(pitches).toEqual(sourcePitches.map(pitch => pitch + 12));
@@ -177,6 +178,7 @@ describe('Speaking Pitch exercise anchoring', () => {
     mocks.template.category = 'bicinia';
     overdubExerciseState.loadExercise(mocks.template.id);
     expect(overdubExerciseState.isStandaloneExercise).toBe(true);
+    expect(overdubExerciseState.usesLockedSquareGrid).toBe(false);
     expect(overdubExerciseState.state.allTargetNotes.map(note => note.midi)).toEqual([60, 65, 69]);
     expect(mocks.beatLines).toHaveBeenCalledWith(true);
     expect(mocks.measureLines).toHaveBeenCalledWith(true);
@@ -188,6 +190,7 @@ describe('Speaking Pitch exercise anchoring', () => {
 
   it('anchors the lowest note and guide notes while preserving melody intervals and enabling every grid layer', () => {
     overdubExerciseState.loadExercise(mocks.template.id);
+    expect(overdubExerciseState.usesLockedSquareGrid).toBe(true);
     expect(overdubExerciseState.state.allTargetNotes.map(note => note.midi)).toEqual([55, 60, 64]);
     expect(overdubExerciseState.state.guideTargetNotes.map(note => note.midi)).toEqual([55, 60, 64]);
     expect(overdubExerciseState.state.effectiveTonic).toBe('C');

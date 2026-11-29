@@ -51,7 +51,6 @@ export interface DroneState {
   selectedMode: string;
   focusLegend: boolean;
   showDegrees: boolean;
-  useSpeakingPitch: boolean;
 }
 
 export interface YAxisRange {
@@ -95,6 +94,8 @@ export interface AppState {
   showBeatGridLines: boolean;
   showMeasureGridLines: boolean;
   showHorizontalGridLines: boolean;
+  showLeftLegend: boolean;
+  showRightLegend: boolean;
   centerGridOnSpeakingPitch: boolean;
   centerColorsOnSpeakingPitch: boolean;
   overdubMicTrailColorMode: MicTrailColorMode;
@@ -136,7 +137,6 @@ const DEFAULT_STATE: AppState = {
     selectedMode: '1',
     focusLegend: false,
     showDegrees: false,
-    useSpeakingPitch: false,
   },
   lyricLabelMode: 'fixed',
   lyricLabelScale: 1,
@@ -147,6 +147,8 @@ const DEFAULT_STATE: AppState = {
   showBeatGridLines: false,
   showMeasureGridLines: true,
   showHorizontalGridLines: true,
+  showLeftLegend: true,
+  showRightLegend: true,
   centerGridOnSpeakingPitch: true,
   centerColorsOnSpeakingPitch: true,
   overdubMicTrailColorMode: 'rainbow',
@@ -352,6 +354,14 @@ function createAppState() {
       state.showHorizontalGridLines = show;
     },
 
+    toggleLeftLegend() {
+      state.showLeftLegend = !state.showLeftLegend;
+    },
+
+    toggleRightLegend() {
+      state.showRightLegend = !state.showRightLegend;
+    },
+
     setCenterGridOnSpeakingPitch(enabled: boolean) {
       state.centerGridOnSpeakingPitch = enabled;
     },
@@ -481,10 +491,6 @@ function createAppState() {
 
     setDroneShowDegrees(enabled: boolean) {
       state.drone = { ...state.drone, showDegrees: enabled };
-    },
-
-    setDroneUseSpeakingPitch(enabled: boolean) {
-      state.drone = { ...state.drone, useSpeakingPitch: enabled };
     },
 
     reset() {

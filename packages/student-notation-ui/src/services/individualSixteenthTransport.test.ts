@@ -4,13 +4,43 @@ import { createTransportService } from '@mlt/student-notation-engine/audio';
 import type { TransportConfig, TransportState } from '@mlt/student-notation-engine/audio';
 
 vi.mock('tone', () => ({
-  Transport: { bpm: { value: 120 }, state: 'started', position: 0, cancel: vi.fn(), pause: vi.fn(), start: vi.fn(),
-    schedule: vi.fn(), on: vi.fn(), off: vi.fn() },
+  Transport: { bpm: { value: 120 }, state: 'started', position: 0, seconds: 0, cancel: vi.fn(), pause: vi.fn(), start: vi.fn(),
+    schedule: vi.fn(), on: vi.fn(), off: vi.fn(), toTicks: (seconds: number) => seconds * 384 },
+  context: { state: 'running' },
+  start: vi.fn(),
+  now: () => 1,
+  immediate: () => 2,
   Draw: { schedule: vi.fn() }
 }));
 afterEach(() => { vi.useRealTimers(); vi.clearAllMocks(); });
 
 describe('individual sixteenth transport scheduling', () => {
+  it('starts and loops on the tick that holds the selected beat attack', async () => {
+    const state = {
+      tempo: 120, columnWidths: [1, 1, 1, 1], cellWidth: 40,
+      fullRowData: [{ toneNote: 'C4', hex: '#fff' }], macrobeatGroupings: [2, 2],
+      macrobeatBoundaryStyles: ['solid'], playbackStartMacrobeatIndex: 1,
+      tempoModulationMarkers: [{ id: 'm', measureIndex: 0, active: true, ratio: 1.3 }],
+      timbres: { blue: { adsr: {} } },
+      placedNotes: [{ uuid: 'note', row: 0, shape: 'diamond', color: 'blue',
+        startColumnIndex: 2, endColumnIndex: 2, durationMicrobeats: 0.5 }]
+    } as unknown as TransportState;
+    const service = createTransportService({
+      synthEngine: {},
+      stateCallbacks: { getState: () => state,
+        getMacrobeatInfo: (index: number) => ({ startColumn: index * 2, endColumn: index * 2 + 1 }) },
+      eventCallbacks: { on: vi.fn(), emit: vi.fn() },
+      drumManager: { reset: vi.fn() }
+    } as unknown as TransportConfig);
+    service.init();
+    service.start();
+
+    await vi.waitFor(() => expect(Tone.Transport.start).toHaveBeenCalledWith(1.1, '220i'));
+    expect(Tone.Transport.loopStart).toBe('220i');
+    const attackTime = vi.mocked(Tone.Transport.schedule).mock.calls[0]?.[1];
+    expect(Tone.Transport.toTicks(attackTime as number)).toBeCloseTo(220.8);
+  });
+
   it('aligns individual notes, sixteenth stamps and triplets after tonic columns and modulation', () => {
     vi.useFakeTimers();
     const state = {

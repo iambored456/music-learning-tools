@@ -37,10 +37,15 @@ export function renderTimeSignatureDisplay(): void {
     measureNumber.className = 'time-signature-label__measure-number';
     measureNumber.textContent = `[${segment.measureNumber}]`;
     labelElem.appendChild(measureNumber);
+
+    const textLayout = document.createElement('span');
+    textLayout.className = 'time-signature-label__layout';
+    textLayout.dataset['measureNumber'] = measureNumber.textContent;
     const labelText = document.createElement('span');
     labelText.className = 'time-signature-label__text';
     labelText.textContent = segment.label;
-    labelElem.appendChild(labelText);
+    textLayout.appendChild(labelText);
+    labelElem.appendChild(textLayout);
     labelElem.style.position = 'absolute';
     labelElem.style.left = `${offsetLeft + segment.startX}px`;
     labelElem.style.width = `${Math.max(0, segment.endX - segment.startX)}px`;

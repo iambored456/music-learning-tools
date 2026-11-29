@@ -30,6 +30,7 @@
         await startDetection();
         appState.setDetecting(true);
       } catch (err) {
+        if (err instanceof DOMException && err.name === 'AbortError') return;
         console.error('Failed to start detection:', err);
         alert('Could not access microphone. Please grant permission and try again.');
       } finally {

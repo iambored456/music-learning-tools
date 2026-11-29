@@ -40,6 +40,7 @@ import {
 } from '@services/runtimeGlobals.ts';
 import loadingManager from './loadingManager.ts';
 import { getTrebleClefPresetRange, isFullGamutRange } from '@/core/pitchRangePresets.ts';
+import { limitedAppOptions } from './limitedAppLink.ts';
 import { registerColumnMapBridge, registerPixelMapBridge } from '@/core/registerMappingHooks.ts';
 // NOTE: effectsController handles UI dials and lives in @components/audio/effects/
 // All effects logic has been moved to @services/timbreEffects/ architecture
@@ -365,7 +366,8 @@ async function startStudentNotation(): Promise<void> {
     const preferredPitchRange = isFullGamutRange(store.state.pitchRange, fullRowData.length)
       ? (treblePresetRange ?? store.state.pitchRange ?? fullGamutFallback)
       : (store.state.pitchRange ?? fullGamutFallback);
-    const initialPitchRange = preferredPitchRange;
+    const initialPitchRange = limitedAppOptions?.pitchRange
+      ?? (limitedAppOptions?.startingPitchRange ? store.state.pitchRange : preferredPitchRange);
     const clampedTop =
         Math.max(0, Math.min(fullRowData.length - 1, initialPitchRange.topIndex ?? 0));
     const clampedBottom =

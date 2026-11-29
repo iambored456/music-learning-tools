@@ -214,6 +214,7 @@ export function createRhythmActions(callbacks: RhythmActionCallbacks = {}) {
 
       const source = coordinates(this.state, oldGroupings);
       this.state.hasAnacrusis = enabled;
+      this.state.appendedMeasureStart = undefined;
       this.state.macrobeatGroupings = [...newGroupings];
       this.state.macrobeatBoundaryStyles = [...newBoundaryStyles];
       recomputeTonicColumns(this.state, getColumnMap);
@@ -377,6 +378,7 @@ export function createRhythmActions(callbacks: RhythmActionCallbacks = {}) {
       shiftNotes(this.state, newGroupings, boundaryTime, delta);
 
       this.state.macrobeatGroupings = newGroupings;
+      this.state.appendedMeasureStart = undefined;
       recomputeTonicColumns(this.state, getColumnMap);
 
       this.emit('notesChanged');
@@ -406,6 +408,7 @@ export function createRhythmActions(callbacks: RhythmActionCallbacks = {}) {
       const nextIndex = currentIndex === -1 ? 0 : (currentIndex + 1) % styles.length;
       const nextStyle = styles[nextIndex] ?? 'dashed';
       this.state.macrobeatBoundaryStyles[index] = nextStyle;
+      this.state.appendedMeasureStart = undefined;
 
       this.emit('rhythmStructureChanged');
       this.recordState();
@@ -423,8 +426,30 @@ export function createRhythmActions(callbacks: RhythmActionCallbacks = {}) {
     },
 
     increaseMacrobeatCount(this: Store): void {
-      this.state.macrobeatGroupings.push(2);
-      this.state.macrobeatBoundaryStyles.push('dashed');
+      const state = this.state;
+      const { macrobeatGroupings, macrobeatBoundaryStyles } = state;
+      const count = macrobeatGroupings.length;
+      const lastBarline = macrobeatBoundaryStyles.lastIndexOf('solid');
+      const lastStart = lastBarline + 1;
+      const previousStart = lastBarline > 0
+        ? macrobeatBoundaryStyles.lastIndexOf('solid', lastBarline - 1) + 1
+        : 0;
+      const previousIsPickup = state.hasAnacrusis && previousStart === 0;
+      const previousMeasure = macrobeatGroupings.slice(previousStart, lastStart);
+      const addedCount = count - lastStart;
+      const resumesRepeat = state.appendedMeasureStart === lastStart && !previousIsPickup &&
+        addedCount < previousMeasure.length &&
+        macrobeatGroupings.slice(lastStart).every((grouping, index) => grouping === previousMeasure[index]);
+
+      if (resumesRepeat) {
+        macrobeatGroupings.push(previousMeasure[addedCount]!);
+        macrobeatBoundaryStyles.push('dashed');
+      } else {
+        const lastIsPickup = state.hasAnacrusis && lastBarline === -1;
+        macrobeatGroupings.push(lastIsPickup ? 2 : macrobeatGroupings[lastStart] ?? 2);
+        macrobeatBoundaryStyles.push('solid');
+        state.appendedMeasureStart = count;
+      }
       this.emit('rhythmStructureChanged');
       this.recordState();
     },
@@ -502,6 +527,9 @@ export function createRhythmActions(callbacks: RhythmActionCallbacks = {}) {
 
         this.state.macrobeatGroupings.pop();
         this.state.macrobeatBoundaryStyles.pop();
+        if ((this.state.appendedMeasureStart ?? -1) >= this.state.macrobeatGroupings.length) {
+          this.state.appendedMeasureStart = undefined;
+        }
         if ((this.state.playbackStartMacrobeatIndex ?? -1) >= this.state.macrobeatGroupings.length) {
           this.setPlaybackStartMacrobeat(null);
         }
@@ -591,6 +619,7 @@ export function createRhythmActions(callbacks: RhythmActionCallbacks = {}) {
       // Replace only the internal boundaries. The closing barline stays in place.
       this.state.macrobeatGroupings.splice(measureStartIndex, oldLength, ...newGroupingsCopy);
       this.state.macrobeatBoundaryStyles.splice(measureStartIndex, oldLength - 1, ...newStylesArray);
+      this.state.appendedMeasureStart = undefined;
 
       this.emit('notesChanged');
       this.emit('rhythmStructureChanged');

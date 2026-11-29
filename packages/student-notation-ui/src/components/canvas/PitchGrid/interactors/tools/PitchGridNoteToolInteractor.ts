@@ -14,6 +14,7 @@ export interface PitchGridNoteToolState {
 }
 
 export class PitchGridNoteToolInteractor {
+  private dragStartShape: PlacedNote['shape'] = 'circle';
   handleExistingNoteMouseDown(
     colIndex: number,
     rowIndex: number,
@@ -59,6 +60,7 @@ export class PitchGridNoteToolInteractor {
       };
     }
 
+    this.dragStartShape = existingNote.shape;
     audioPreviewService.triggerAttack(pitch, existingNote.color, { kind: 'single', bypassThrottle: true });
     const pitchColor = store.state.fullRowData[rowIndex]?.hex || '#888888';
     const adsr = store.state.timbres[existingNote.color]?.adsr;
@@ -125,6 +127,7 @@ export class PitchGridNoteToolInteractor {
       return { placed: false, state, shouldStartDragging: false };
     }
 
+    this.dragStartShape = addedNote.shape;
     const nextState: PitchGridNoteToolState = {
       ...state,
       activeNote: addedNote,
@@ -175,104 +178,44 @@ export class PitchGridNoteToolInteractor {
       return state;
     }
 
-    if (activeNote.shape === 'diamond' && !canPlaceIndividualSixteenth(
-      store.state, colIndex, rowIndex, activeNote.color, activeNote.uuid
-    )) return state;
+    const pitchChanged = rowIndex !== state.lastDragRow;
+    const pitch = pitchChanged ? opts.getPitchForRow(rowIndex) : null;
+    if (pitchChanged && !pitch) return state;
 
-    const newEndIndex = colIndex;
-    const newRow = rowIndex;
-    const activeNoteUuid = activeNote.uuid;
-
-    if (activeNote.shape === 'circle') {
-      if (newEndIndex !== activeNote.endColumnIndex) {
-        store.updateNoteTail(activeNote, newEndIndex as CanvasSpaceColumn);
-      }
-
-      if (newRow !== state.lastDragRow) {
-        const newPitch = opts.getPitchForRow(newRow);
-        if (!newPitch) {
+    const start = activeNote.startColumnIndex;
+    const distance = Math.max(0, colIndex - start);
+    if (this.dragStartShape === 'circle') {
+      const end = (start + Math.max(1, Math.floor(distance))) as CanvasSpaceColumn;
+      if (end !== activeNote.endColumnIndex) store.updateNoteTail(activeNote, end);
+    } else {
+      const shape = distance >= 1 ? 'circle'
+        : distance >= 0.5 ? 'oval' : this.dragStartShape;
+      const end = (start + Math.floor(distance)) as CanvasSpaceColumn;
+      const duration = shape === 'diamond' ? 0.5 : end - start + 1;
+      for (let offset = 0; offset < duration; offset += 0.5) {
+        if (!canPlaceIndividualSixteenth(store.state, start + offset, rowIndex, activeNote.color, activeNote.uuid)) {
           return state;
         }
-
-        if (state.activePreviewPitches.length > 0) {
-          audioPreviewService.quickReleasePitches(state.activePreviewPitches, activeNote.color);
-        }
-
-        const currentNoteRef = store.state.placedNotes.find(n => n.uuid === activeNoteUuid);
-        if (currentNoteRef) {
-          store.updateNoteRow(currentNoteRef, newRow);
-        }
-
-        const refreshedNoteRef = store.state.placedNotes.find(n => n.uuid === activeNoteUuid);
-        const nextActiveNote = refreshedNoteRef || currentNoteRef || activeNote;
-
-        let nextPreviewPitches = state.activePreviewPitches;
-        if (audioPreviewService.triggerAttack(newPitch, nextActiveNote.color, { kind: 'single' })) {
-          nextPreviewPitches = [newPitch];
-        }
-
-        const pitchColor = store.state.fullRowData[newRow]?.hex || '#888888';
-        const adsr = store.state.timbres[nextActiveNote.color]?.adsr;
-        if (adsr && nextActiveNote.uuid) {
-          triggerAdsrPlayhead(nextActiveNote.uuid, 'attack', pitchColor, adsr, nextActiveNote.color);
-        }
-
-        return {
-          ...state,
-          activeNote: nextActiveNote,
-          lastDragRow: newRow,
-          activePreviewPitches: nextPreviewPitches
-        };
       }
 
-      return state;
+      store.setNoteDuration(activeNote, shape, end);
     }
 
-    // Oval notes: reposition horizontally and allow vertical pitch changes.
-    if (activeNote.shape === 'oval' || activeNote.shape === 'diamond') {
-      const newStartIndex = colIndex;
-      if (newStartIndex !== activeNote.startColumnIndex) {
-        store.updateNotePosition(activeNote, newStartIndex as CanvasSpaceColumn);
-      }
-
-      if (newRow !== state.lastDragRow) {
-        const newPitch = opts.getPitchForRow(newRow);
-        if (!newPitch) {
-          return state;
-        }
-
-        if (state.activePreviewPitches.length > 0) {
-          audioPreviewService.quickReleasePitches(state.activePreviewPitches, activeNote.color);
-        }
-
-        const currentNoteRef = store.state.placedNotes.find(n => n.uuid === activeNoteUuid);
-        if (currentNoteRef) {
-          store.updateNoteRow(currentNoteRef, newRow);
-        }
-
-        const refreshedNoteRef = store.state.placedNotes.find(n => n.uuid === activeNoteUuid);
-        const nextActiveNote = refreshedNoteRef || currentNoteRef || activeNote;
-
-        let nextPreviewPitches = state.activePreviewPitches;
-        if (audioPreviewService.triggerAttack(newPitch, nextActiveNote.color, { kind: 'single' })) {
-          nextPreviewPitches = [newPitch];
-        }
-
-        const pitchColor = store.state.fullRowData[newRow]?.hex || '#888888';
-        const adsr = store.state.timbres[nextActiveNote.color]?.adsr;
-        if (adsr && nextActiveNote.uuid) {
-          triggerAdsrPlayhead(nextActiveNote.uuid, 'attack', pitchColor, adsr, nextActiveNote.color);
-        }
-
-        return {
-          ...state,
-          activeNote: nextActiveNote,
-          lastDragRow: newRow,
-          activePreviewPitches: nextPreviewPitches
-        };
-      }
+    if (!pitch) return state;
+    if (state.activePreviewPitches.length > 0) {
+      audioPreviewService.quickReleasePitches(state.activePreviewPitches, activeNote.color);
     }
 
-    return state;
+    store.updateNoteRow(activeNote, rowIndex);
+    const attacked = audioPreviewService.triggerAttack(pitch, activeNote.color, { kind: 'single' });
+    const pitchColor = store.state.fullRowData[rowIndex]?.hex || '#888888';
+    const adsr = store.state.timbres[activeNote.color]?.adsr;
+    if (adsr) triggerAdsrPlayhead(activeNote.uuid, 'attack', pitchColor, adsr, activeNote.color);
+
+    return {
+      ...state,
+      lastDragRow: rowIndex,
+      activePreviewPitches: attacked ? [pitch] : state.activePreviewPitches
+    };
   }
 }

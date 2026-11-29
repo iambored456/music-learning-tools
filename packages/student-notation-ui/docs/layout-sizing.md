@@ -37,13 +37,13 @@ Each layout pass does this in order:
 5. Freeze `passCellWidth` for that pass (single width basis per pass).
 6. Compute widths:
    - musical width from columns (+ modulation mapping if active)
-   - legend widths from `SIDE_COLUMN_WIDTH * 2 * passCellWidth` (left and right)
+   - rounded legend widths from the current cell dimensions, with zero width for a hidden left legend
    - total width = left legend + musical + right legend
 7. Apply total width to wrappers (`button`, `pitch`, `drum`).
 8. Resize pitch canvases and legend canvases to measured pitch container height.
 9. Size drum grid from `passCellWidth`:
    - `drumRowHeight = round(passCellHeight * 0.618)` (61.8% of a pitch row)
-   - `drumHeight = DRUM_ROW_COUNT * drumRowHeight`
+   - `drumHeight = enabledDrumRowCount * drumRowHeight`. Regular sessions enable three rows, and limited app links can enable a subset.
 10. Re-check pitch container height after drum sizing and resync pitch/legend canvas heights if it changed.
 11. Run deferred and frame-end safety resyncs (see below).
 
@@ -66,6 +66,7 @@ These are the main reasons the previous bottom white strip and width jitter impr
 - Hidden button and drum grids are omitted from the assembly height budget, so the pitch grid expands into their freed space.
 - Drum grid: row height is `round(passCellHeight * 0.618)`; its time columns track pitch width.
 - Button grid: height is intentionally stabilized across zoom animation frames (`lockedButtonGridHeight`) to reduce UI jumpiness. Width still aligns to current pass widths.
+- Hiding the left legend removes its width from the scrollable assembly and hides the matching left cells in the button and drum grids, keeping the musical columns aligned.
 
 ## Scrollbar Behavior
 

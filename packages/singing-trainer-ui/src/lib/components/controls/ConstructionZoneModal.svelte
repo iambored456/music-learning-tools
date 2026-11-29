@@ -1,4 +1,5 @@
 <script lang="ts">
+  import { appState } from '@mlt/singing-trainer-core/stores/appState.svelte.js';
   import DifficultySettings from './DifficultySettings.svelte';
   import PitchHighlightToggle from './PitchHighlightToggle.svelte';
   import RelaxedMicGatesToggle from './RelaxedMicGatesToggle.svelte';
@@ -50,13 +51,27 @@
       </header>
 
       <div class="settings-stack">
+        <section class="settings-section" aria-labelledby="pitch-grid-legends-title">
+          <h3 id="pitch-grid-legends-title">Pitch Grid Legends</h3>
+          <div class="settings-buttons">
+            <button type="button" class:active={!appState.state.showLeftLegend}
+              aria-pressed={!appState.state.showLeftLegend} onclick={appState.toggleLeftLegend}>
+              Hide left legend
+            </button>
+            <button type="button" class:active={!appState.state.showRightLegend}
+              aria-pressed={!appState.state.showRightLegend} onclick={appState.toggleRightLegend}>
+              Hide right legend
+            </button>
+          </div>
+        </section>
+
         <section class="settings-section">
           <h3>Master Volumes</h3>
           <AudioMasterControls />
         </section>
         <section class="settings-section">
           <h3>Theme</h3>
-          <div class="theme-toggle" role="group" aria-label="Color theme">
+          <div class="settings-buttons" role="group" aria-label="Color theme">
             <button
               class:active={theme === 'light'}
               type="button"
@@ -196,12 +211,12 @@
     font-size: var(--font-size-lg);
   }
 
-  .theme-toggle {
+  .settings-buttons {
     display: flex;
     gap: var(--spacing-sm);
   }
 
-  .theme-toggle button {
+  .settings-buttons button {
     flex: 1;
     padding: var(--spacing-sm) var(--spacing-md);
     border: 1px solid var(--color-border-strong);
@@ -211,7 +226,7 @@
     font-weight: 700;
   }
 
-  .theme-toggle button.active {
+  .settings-buttons button.active {
     border-color: var(--color-primary);
     background: var(--color-primary);
     color: #fff;

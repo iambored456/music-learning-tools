@@ -22,6 +22,7 @@ import { getCanvasColumnWidths, getTotalCanvasWidth } from '@services/columnMapS
 import { fullRowData as masterRowData } from '@state/pitchData.ts';
 import { buildSpanLadder, DEFAULT_MIN_VIEWPORT_ROWS, getSpan, normalizeRange, setBottomEndpoint, setTopEndpoint, shiftRangeBy, zoomRangeOnSpanLadder } from '@utils/pitchViewport.ts';
 import type { PitchRange } from '@mlt/types';
+import { enabledDrumRows, limitedAppOptions } from '@/core/limitedAppLink.ts';
 
 // Import from extracted modules
 import {
@@ -116,6 +117,7 @@ let lockedButtonGridHeight: number | null = null;
 const ENABLE_ZOOM_ANIMATION = false;
 
 function getNormalizedPitchRange(): PitchRange {
+  if (limitedAppOptions?.pitchRange) { return limitedAppOptions.pitchRange; }
   const totalRanks = store.state.fullRowData.length;
   const maxIndex = Math.max(0, totalRanks - 1);
   const current = store.state.pitchRange || { topIndex: 0, bottomIndex: maxIndex };
@@ -586,12 +588,14 @@ function recalcAndApplyLayout() {
     || pitchGridWrapper.clientHeight
     || (windowHeight * 0.7);
   const rowCount = Math.max(1, getSpan(normalizedRange));
+  const includeLeftLegend = legendLeftCanvas?.style.display !== 'none';
   const assemblySizing = resolveScrollableNotationAssemblySizing({
     container: gridsWrapper,
     fallbackAvailableHeight,
     rowCount,
     includeButtonGrid: buttonGridWrapper?.style.display !== 'none',
-    includeDrumGrid: drumGridWrapper?.style.display !== 'none',
+    includeDrumGrid: enabledDrumRows.length > 0 && drumGridWrapper?.style.display !== 'none',
+    drumRowCount: enabledDrumRows.length,
     getContentWidth: ({ cellWidth, cellHeight }) => {
       const columnWidths = getCanvasColumnWidths(store.state);
       let musicalWidth = columnWidths.reduce((sum, width) => sum + width, 0) * cellWidth;
@@ -609,7 +613,7 @@ function recalcAndApplyLayout() {
         }
       }
       return Math.round(musicalWidth)
-        + 2 * Math.round(getLegendTotalWidthPx(cellWidth, cellHeight));
+        + (includeLeftLegend ? 2 : 1) * Math.round(getLegendTotalWidthPx(cellWidth, cellHeight));
     }
   });
   currentZoomLevel = assemblySizing.zoomLevel;
@@ -663,8 +667,8 @@ function recalcAndApplyLayout() {
   // After Phase 8: Add legend widths to musical width to get total grid width.
   // Keep these rounded values as the single source of truth for the button grid
   // and canvases so their column boundaries land on the same pixels.
-  const leftLegendWidthPx = Math.round(getLegendTotalWidthPx(passCellWidth, newCellHeight));
   const rightLegendWidthPx = Math.round(getLegendTotalWidthPx(passCellWidth, newCellHeight));
+  const leftLegendWidthPx = includeLeftLegend ? rightLegendWidthPx : 0;
   const musicalCanvasWidthPx = Math.round(finalMusicalWidth);
   const totalCanvasWidthPx = leftLegendWidthPx + musicalCanvasWidthPx + rightLegendWidthPx;
 
@@ -909,6 +913,7 @@ function recalcAndApplyLayout() {
 
 
     if (leftCell) {
+      leftCell.style.display = includeLeftLegend ? '' : 'none';
 
 
       applyCellSizing(leftCell, leftCellWidth);
@@ -1340,9 +1345,10 @@ function recalcAndApplyLayout() {
 
   if (drumGridWrapper) {
     drumGridWrapper.style.setProperty('--drum-row-height', `${drumRowHeight}px`);
+    drumGridWrapper.style.setProperty('--drum-row-count', String(enabledDrumRows.length));
     drumGridWrapper.style.setProperty('--drum-grid-height', drumHeightPx);
 
-    const drumLeftCell = drumGridWrapper.querySelector('.drum-grid-left-cell');
+    const drumLeftCell = drumGridWrapper.querySelector<HTMLElement>('.drum-grid-left-cell');
 
     const drumMiddleCell = drumGridWrapper.querySelector('.drum-grid-middle-cell');
 
@@ -1366,7 +1372,10 @@ function recalcAndApplyLayout() {
 
     };
 
-    applyDrumCellSizing(drumLeftCell as HTMLElement | null, leftLegendWidthPx);
+    if (drumLeftCell) {
+      drumLeftCell.style.display = includeLeftLegend ? '' : 'none';
+      applyDrumCellSizing(drumLeftCell, leftLegendWidthPx);
+    }
 
     applyDrumCellSizing(drumMiddleCell as HTMLElement | null, musicalCanvasWidthPx);
 
@@ -1505,7 +1514,7 @@ function recalcAndApplyLayout() {
     const totalRanks = store.state.fullRowData.length;
     const maxIndex = Math.max(0, totalRanks - 1);
     const current = store.state.pitchRange || { topIndex: 0, bottomIndex: maxIndex };
-    const normalized = normalizeRange(current, totalRanks, DEFAULT_MIN_VIEWPORT_ROWS);
+    const normalized = getNormalizedPitchRange();
     if (current.topIndex !== normalized.topIndex || current.bottomIndex !== normalized.bottomIndex) {
       store.setPitchRange(normalized);
     }
@@ -1643,6 +1652,7 @@ const LayoutService = {
    * - ZoomLevel is derived to fit that span into the viewport container height.
    */
   setPitchViewportRange(range: PitchRange, options: { animateMs?: number; source?: string } = {}) {
+    if (limitedAppOptions?.pitchRange) { return; }
     const source = options.source ?? 'setPitchViewportRange';
     const durationMs = resolveZoomAnimationDuration(options.animateMs ?? 0, source, ENABLE_ZOOM_ANIMATION);
     if (durationMs > 0) {
@@ -1657,6 +1667,7 @@ const LayoutService = {
 
 
   _canScrollRange(direction: number | 'up' | 'down') {
+    if (limitedAppOptions?.pitchRange) { return false; }
 
 
     const currentRange = store.state.pitchRange;
@@ -1755,6 +1766,7 @@ const LayoutService = {
 
 
   zoomIn(payload?: { source?: string }) {
+    if (limitedAppOptions?.pitchRange) { return; }
     const totalRanks = store.state.fullRowData.length;
     if (!totalRanks) {return;}
 
@@ -1789,6 +1801,7 @@ const LayoutService = {
 
 
   zoomOut(payload?: { source?: string }) {
+    if (limitedAppOptions?.pitchRange) { return; }
     const totalRanks = store.state.fullRowData.length;
     if (!totalRanks) {return;}
 
@@ -1823,6 +1836,7 @@ const LayoutService = {
 
 
   resetZoom(payload?: { source?: string }) {
+    if (limitedAppOptions?.pitchRange) { return; }
     const totalRanks = store.state.fullRowData.length;
     if (!totalRanks) {return;}
     const maxIndex = Math.max(0, totalRanks - 1);
@@ -1875,6 +1889,7 @@ const LayoutService = {
 
 
   scrollByUnits(direction: number) {
+    if (limitedAppOptions?.pitchRange) { return; }
     cancelPitchRangeAnimation();
 
     const currentRange = store.state.pitchRange;
@@ -1895,6 +1910,7 @@ const LayoutService = {
   },
 
   setViewportTopIndex(topIndex: number) {
+    if (limitedAppOptions?.pitchRange) { return; }
     cancelPitchRangeAnimation();
     const currentRange = store.state.pitchRange || { topIndex: 0, bottomIndex: Math.max(0, store.state.fullRowData.length - 1) };
     const totalRanks = store.state.fullRowData.length;
@@ -1919,6 +1935,7 @@ const LayoutService = {
   },
 
   setViewportBottomIndex(bottomIndex: number) {
+    if (limitedAppOptions?.pitchRange) { return; }
     cancelPitchRangeAnimation();
     const currentRange = store.state.pitchRange || { topIndex: 0, bottomIndex: Math.max(0, store.state.fullRowData.length - 1) };
     const totalRanks = store.state.fullRowData.length;
@@ -2030,11 +2047,7 @@ const LayoutService = {
     const cellHeight = store.state.cellHeight || BASE_ABSTRACT_UNIT;
     const halfUnit = cellHeight / 2;
 
-    const pitchRange = normalizeRange(
-      store.state.pitchRange || { topIndex: 0, bottomIndex: maxIndex },
-      totalRanks,
-      DEFAULT_MIN_VIEWPORT_ROWS
-    );
+    const pitchRange = getNormalizedPitchRange();
 
     const startRank = Math.max(0, Math.min(maxIndex, pitchRange.topIndex ?? 0));
     const bottomIndex = Math.max(startRank, Math.min(maxIndex, pitchRange.bottomIndex ?? maxIndex));

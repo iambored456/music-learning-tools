@@ -8,6 +8,7 @@ import { getDrumRowHeightFromCellHeight, getDrumShapeBoxHeightFromCellWidth } fr
 import store from '@state/initStore.ts';
 import { getMacrobeatInfo } from '@state/selectors.ts';
 import type { AppState, MacrobeatBoundaryStyle, ModulationMarker, PlacedNote, TonicSign } from '@mlt/types';
+import { drumRowOrder, enabledDrumRows } from '@/core/limitedAppLink.ts';
 
 const DEFAULT_ANACRUSIS_COLORS = {
   stroke: '#c7cfd8',
@@ -143,22 +144,24 @@ export function drawDrumShape(
   y: number,
   width: number,
   height: number,
-  scale = 1.0
+  scale = 1.0,
+  verticalStretch = 1.0
 ): void {
   const cx = x + width / 2;
   const cy = y + height / 2;
   const size = Math.min(width, height) * 0.4 * scale;
+  const verticalSize = size * verticalStretch;
   ctx.beginPath();
 
   if (drumRow === 0) {
-    ctx.moveTo(cx, cy - size);
-    ctx.lineTo(cx - size, cy + size);
-    ctx.lineTo(cx + size, cy + size);
+    ctx.moveTo(cx, cy - verticalSize);
+    ctx.lineTo(cx - size, cy + verticalSize);
+    ctx.lineTo(cx + size, cy + verticalSize);
     ctx.closePath();
   } else if (drumRow === 1) {
-    ctx.moveTo(cx, cy - size);
+    ctx.moveTo(cx, cy - verticalSize);
     ctx.lineTo(cx + size, cy);
-    ctx.lineTo(cx, cy + size);
+    ctx.lineTo(cx, cy + verticalSize);
     ctx.lineTo(cx - size, cy);
     ctx.closePath();
   } else {
@@ -166,7 +169,7 @@ export function drawDrumShape(
     for (let i = 0; i < sides; i++) {
       const angle = (2 * Math.PI / sides) * i - Math.PI / 2;
       const sx = cx + size * Math.cos(angle);
-      const sy = cy + size * Math.sin(angle);
+      const sy = cy + verticalSize * Math.sin(angle);
       if (i === 0) {
         ctx.moveTo(sx, sy);
       } else {
@@ -238,7 +241,6 @@ export function drawDrumGrid(ctx: CanvasRenderingContext2D, options: DrumGridRen
   const drumShapeBoxHeight = getDrumShapeBoxHeightFromCellWidth(cellWidth);
   // columnWidths is canvas-space (musical columns only, no legends)
   const totalColumns = columnWidths.length;
-  const drumLabels = ['H', 'M', 'L'];
 
   const lightRanges = buildLightRanges(options);
   const segments = buildSegments(0, getLogicalCanvasWidth(ctx.canvas), lightRanges);
@@ -246,7 +248,7 @@ export function drawDrumGrid(ctx: CanvasRenderingContext2D, options: DrumGridRen
 
   // Draw horizontal lines across the entire drum grid canvas
   // The canvas starts at x=0 (already positioned after left legend by layout)
-  for (let i = 0; i < 3; i++) {
+  for (let i = 0; i < enabledDrumRows.length; i++) {
     const y = i * drumRowHeight;
     segments.forEach(seg => {
       if (seg.to <= seg.from) {return;}
@@ -282,9 +284,9 @@ export function drawDrumGrid(ctx: CanvasRenderingContext2D, options: DrumGridRen
       currentCellWidth = widthMultiplier * cellWidth;
     }
 
-    for (let row = 0; row < 3; row++) {
+    for (const [row, drumTrack] of enabledDrumRows.entries()) {
       const y = row * drumRowHeight;
-      const drumTrack = drumLabels[row]!;
+      const shapeIndex = drumRowOrder.indexOf(drumTrack);
 
       // Notes are stored in CANVAS-SPACE (0 = first musical beat)
       const drumHit = placedNotes.find(note =>
@@ -300,13 +302,13 @@ export function drawDrumGrid(ctx: CanvasRenderingContext2D, options: DrumGridRen
         const shapeY = y + (drumRowHeight - drumShapeBoxHeight) / 2;
         const subdivision = drumHit.drumSubdivision ?? 'single';
         if (subdivision === 'single') {
-          drawDrumShape(ctx, row, x, shapeY, currentCellWidth, drumShapeBoxHeight, animationScale);
+          drawDrumShape(ctx, shapeIndex, x, shapeY, currentCellWidth, drumShapeBoxHeight, animationScale);
         } else {
           const halfWidth = currentCellWidth / 2;
           if (subdivision === 'double') {
-            drawDrumShape(ctx, row, x, shapeY, halfWidth, drumShapeBoxHeight, animationScale);
+            drawDrumShape(ctx, shapeIndex, x, shapeY, halfWidth, drumShapeBoxHeight, animationScale, 2);
           }
-          drawDrumShape(ctx, row, x + halfWidth, shapeY, halfWidth, drumShapeBoxHeight, animationScale);
+          drawDrumShape(ctx, shapeIndex, x + halfWidth, shapeY, halfWidth, drumShapeBoxHeight, animationScale, 2);
         }
       } else {
         ctx.fillStyle = '#ced4da';

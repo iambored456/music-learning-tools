@@ -5,6 +5,7 @@ import { getLogicalCanvasHeight, getLogicalCanvasWidth } from '@utils/canvasDime
 import { getDrumRowHeightFromCellHeight, getDrumShapeBoxHeightFromCellWidth } from '@utils/drumGridSizing.ts';
 import { isWithinTonicSpan } from '@utils/tonicColumnUtils.ts';
 import { getPlacedTonicSigns } from '@state/selectors.ts';
+import { drumRowOrder, enabledDrumRows } from '@/core/limitedAppLink.ts';
 
 type DrumBeatPattern = Array<[row: number, step: number]>;
 
@@ -40,10 +41,12 @@ function renderPreview(ctx: CanvasRenderingContext2D, pattern: DrumBeatPattern):
   ctx.fillStyle = color;
   for (const [row, step] of pattern) {
     const column = columns[step];
-    if (!column) continue;
+    const track = drumRowOrder[row];
+    const visibleRow = track ? enabledDrumRows.indexOf(track) : -1;
+    if (!column || visibleRow < 0) continue;
     const x = getColumnX(column.index, options);
     const nextX = getColumnX(column.index + 1, options);
-    const y = row * rowHeight + (rowHeight - shapeHeight) / 2;
+    const y = visibleRow * rowHeight + (rowHeight - shapeHeight) / 2;
     drawDrumShape(ctx, row, x, y, Math.max(1, nextX - x), shapeHeight);
   }
   ctx.restore();

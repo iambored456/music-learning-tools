@@ -17,6 +17,8 @@ import {
   snapToDevicePixel
 } from './legendTextRendering.ts';
 import { getSemanticTextColor } from '@services/typographyService.ts';
+import { getPitchLegendPalette } from '@services/pitchLegendPreferences.ts';
+import type { PitchLegendPalette } from '@utils/pitchLegendPalette.ts';
 
 type ExtendedPitchRow = PitchRowData & { isDummy?: boolean };
 
@@ -107,6 +109,32 @@ function fillLegendCell(
   }
 
   ctx.fillRect(left, top, snappedWidth, snappedHeight);
+}
+
+function drawLegendEndCaps(
+  ctx: CanvasRenderingContext2D,
+  options: LegendOptions,
+  startRow: number,
+  endRow: number,
+  x: number,
+  columns: readonly ('A' | 'B')[],
+  columnWidth: number,
+  pixelRatio: number,
+  palette: PitchLegendPalette
+): void {
+  const { fullRowData, cellHeight, colorMode } = options;
+  const lastRow = fullRowData.length - 1;
+  const ends = [
+    { row: 0, step: -1, colour: colorMode === 'bw' ? '#ffffff' : palette.aboveC8 },
+    { row: lastRow, step: 1, colour: colorMode === 'bw' ? '#000000' : palette.belowA0 }
+  ];
+  for (const { row, step, colour } of ends) {
+    const pitch = fullRowData[row];
+    if (row < startRow || row > endRow || !pitch || pitch.isBoundary || pitch.isDummy) { continue; }
+    const column = columns.indexOf(pitch.column === 'A' ? 'B' : 'A');
+    ctx.fillStyle = colour;
+    fillLegendCell(ctx, x + column * columnWidth, getRowY(row + step, options), columnWidth, cellHeight, pixelRatio);
+  }
 }
 
 // Helper function to extract tonic note from pitch at given row
@@ -217,6 +245,7 @@ function isRowFocused(row: ExtendedPitchRow, focusSet: Set<string>): boolean {
 export function drawLegends(ctx: CanvasRenderingContext2D, options: LegendOptions, startRow: number, endRow: number): void {
   const { fullRowData, columnWidths, cellWidth, cellHeight, colorMode: rawColorMode } = options;
   const colorMode = rawColorMode ?? 'color';
+  const palette = getPitchLegendPalette();
   const { sharp, flat } = store.state.accidentalMode;
   const { focusColours, showFrequencyLabels } = store.state;
   const showOctaveLabels = options.showOctaveLabels ?? true;
@@ -309,6 +338,8 @@ export function drawLegends(ctx: CanvasRenderingContext2D, options: LegendOption
     const pixelRatio = getCanvasPixelRatio(ctx.canvas);
     const snap = (value: number): number => snapToDevicePixel(value, pixelRatio);
 
+    drawLegendEndCaps(ctx, options, startRow, endRow, xStart, columnsOrder, totalLegendWidth / 2, pixelRatio, palette);
+
     let filteredCount = 0;
     let totalCount = 0;
 
@@ -332,7 +363,7 @@ export function drawLegends(ctx: CanvasRenderingContext2D, options: LegendOption
             continue;
           }
 
-          let bgColor = colorMode === 'bw' ? '#ffffff' : (row.hex || '#ffffff');
+          let bgColor = colorMode === 'bw' ? '#ffffff' : (palette.rows[rowIndex] ?? '#ffffff');
           if (focusColours && focusSet.size > 0 && !isFocused && !showFrequencyLabels) {
             bgColor = '#ffffff';
           }
@@ -400,6 +431,7 @@ export function drawLegendsToSeparateCanvases(
 ): void {
   const { fullRowData, columnWidths, cellWidth, cellHeight, colorMode: rawColorMode } = options;
   const colorMode = rawColorMode ?? 'color';
+  const palette = getPitchLegendPalette();
   const { sharp, flat } = store.state.accidentalMode;
   const { focusColours, showFrequencyLabels } = store.state;
   const showOctaveLabels = options.showOctaveLabels ?? true;
@@ -518,6 +550,8 @@ export function drawLegendsToSeparateCanvases(
     const pixelRatio = getCanvasPixelRatio(ctx.canvas);
     const snap = (value: number): number => snapToDevicePixel(value, pixelRatio);
 
+    drawLegendEndCaps(ctx, options, startRow, endRow, 0, columnsOrder, totalLegendWidth / 2, pixelRatio, palette);
+
     let cumulativeX = 0; // Start at 0 for separate canvas
     let filteredCount = 0;
     let totalCount = 0;
@@ -547,7 +581,7 @@ export function drawLegendsToSeparateCanvases(
           // Their backgrounds render normally, but text labels are hidden (textAlpha='00').
           const isBoundaryRow = Boolean(row.isBoundary);
 
-          let bgColor = colorMode === 'bw' ? '#ffffff' : (row.hex || '#ffffff');
+          let bgColor = colorMode === 'bw' ? '#ffffff' : (palette.rows[rowIndex] ?? '#ffffff');
           if (focusColours && focusSet.size > 0 && !isFocused && !showFrequencyLabels) {
             bgColor = '#ffffff';
           }
@@ -582,25 +616,6 @@ export function drawLegendsToSeparateCanvases(
       }
       cumulativeX += colWidth;
     });
-
-    const finalRow = fullRowData[endRow];
-    if (finalRow && !finalRow.isDummy) {
-      const paddingColumn = finalRow.column === 'A' ? 'B' : 'A';
-      const paddingColumnIndex = columnsOrder.indexOf(paddingColumn);
-      const paddingTop = Math.max(0, Math.min(getLogicalCanvasHeight(ctx.canvas), getRowY(endRow, options)));
-
-      if (paddingColumnIndex >= 0) {
-        // A/B rows are staggered by half a cell. Paint only the unused lower
-        // half-row black; the corresponding unused space at the top stays white.
-        ctx.fillStyle = '#000000';
-        ctx.fillRect(
-          paddingColumnIndex * (colWidthsPx[paddingColumnIndex] ?? 0),
-          paddingTop,
-          colWidthsPx[paddingColumnIndex] ?? 0,
-          getLogicalCanvasHeight(ctx.canvas) - paddingTop
-        );
-      }
-    }
 
     if (focusColours && focusSet.size > 0) {
       logger.debug('LegendRenderer', 'Focus filter summary (separate)', {

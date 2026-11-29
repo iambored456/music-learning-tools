@@ -12,6 +12,15 @@ export function toSolfegeTrailPoint(
   previousVoicedTime: number,
 ): SolfegeTrailPoint | null {
   const beat = (sample.time - started) * tempo / 60000 - countIn;
+  return toSolfegeTrailPointAtBeat(sample, beat, duration, previousVoicedTime);
+}
+
+export function toSolfegeTrailPointAtBeat(
+  sample: PitchHistoryPoint,
+  beat: number,
+  duration: number,
+  previousVoicedTime: number,
+): SolfegeTrailPoint | null {
   if (sample.frequency <= 0 || sample.clarity <= 0 || !Number.isFinite(sample.midi)
     || beat < 0 || beat > duration) return null;
   return { beat, midi: sample.midi, move: sample.time - previousVoicedTime > 150 };

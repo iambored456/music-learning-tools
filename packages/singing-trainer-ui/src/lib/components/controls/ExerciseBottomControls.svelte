@@ -30,11 +30,6 @@
     overdubExerciseState.stop();
   }
 
-  function handleCloseExercise() {
-    overdubExerciseState.reset();
-    appState.setUseDegrees(false);
-  }
-
   function handleWaitgateToggle(enabled: boolean) {
     overdubExerciseState.setWaitForInputEnabled(enabled);
   }
@@ -47,10 +42,7 @@
 
 {#if isExerciseActive}
   <div class="exercise-controls-panel">
-    <div class="exercise-header">
-      <button class="close-btn" onclick={handleCloseExercise}>Close</button>
-      <h2 class="title">{exerciseName}</h2>
-    </div>
+    <h2 class="title">{exerciseName}</h2>
 
     <div class="exercise-layout">
       <div class="field">
@@ -122,28 +114,11 @@
     padding: 2px;
   }
 
-  .exercise-header {
-    display: flex;
-    align-items: center;
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-
   .title {
     margin: 0;
     font-size: 1.2rem;
     font-weight: 700;
     color: var(--color-text);
-  }
-
-  .close-btn {
-    border: 1px solid var(--color-border);
-    border-radius: 6px;
-    padding: 7px 10px;
-    background: var(--color-panel);
-    color: var(--color-text);
-    cursor: pointer;
-    font: inherit;
   }
 
   .exercise-layout {

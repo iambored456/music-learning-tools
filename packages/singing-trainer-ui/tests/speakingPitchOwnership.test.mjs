@@ -29,16 +29,14 @@ test('sidebar effects preserve an active arrangement tonic and range, then resto
   const state = client.proxy({
     tonic: 'C#', yAxisRange: { minMidi: 39, maxMidi: 71 },
     centerGridOnSpeakingPitch: false, centerColorsOnSpeakingPitch: false,
-    drone: { useSpeakingPitch: true, octave: 2 },
   });
   const calibration = client.proxy({ midi: 45 }); // A2
   const exercise = client.proxy({ isActive: true });
   const appState = { state, setDroneModeEnabled() {} };
   for (const [method, field] of Object.entries({
     setYAxisRange: 'yAxisRange', setCenterGridOnSpeakingPitch: 'centerGridOnSpeakingPitch',
-    setCenterColorsOnSpeakingPitch: 'centerColorsOnSpeakingPitch', setAccidentalMode: 'accidentalMode', setTonic: 'tonic',
+    setCenterColorsOnSpeakingPitch: 'centerColorsOnSpeakingPitch', setAccidentalMode: 'accidentalMode',
   })) appState[method] = value => { state[field] = value; };
-  appState.setDroneOctave = value => { state.drone.octave = value; };
   globalThis.__speakingPitchOwnershipMocks = {
     appState, preferencesStore: { get speakingPitchMidi() { return calibration.midi; } },
     overdubExerciseState: { state: exercise }, updateDrone() {}, getPitchByMidi() {},
@@ -66,7 +64,7 @@ test('sidebar effects preserve an active arrangement tonic and range, then resto
 
     exercise.isActive = false;
     flushSync();
-    assert.equal(state.tonic, 'A#');
+    assert.equal(state.tonic, 'D');
     assert.deepEqual({ ...state.yAxisRange }, { minMidi: 40, maxMidi: 66 });
     assert.equal(state.centerGridOnSpeakingPitch, true);
     assert.equal(state.centerColorsOnSpeakingPitch, true);

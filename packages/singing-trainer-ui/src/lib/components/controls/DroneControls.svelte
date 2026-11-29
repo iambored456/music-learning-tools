@@ -13,25 +13,40 @@
     updateDrone();
   }
 
-  async function selectEngine(label: string): Promise<void> {
-    if (starting) return;
-    const engine = label === 'Sawtooth' ? 'synth' : 'tanpura';
+  async function playDrone(engine = appState.state.drone.engine): Promise<void> {
+    const engineChanged = appState.state.drone.engine !== engine;
+    if (starting || (!engineChanged && appState.state.drone.isPlaying)) return;
+
     error = '';
+    starting = true;
+    try {
+      if (engineChanged) {
+        stopDrone();
+        appState.setDroneEngine(engine);
+      }
+      await startDrone();
+    } catch {
+      stopDrone();
+      error = 'Could not start the drone. Try again.';
+    } finally {
+      starting = false;
+    }
+  }
+
+  function activateFromSlider(): void {
+    void playDrone();
+  }
+
+  function selectEngine(label: string): void {
+    if (starting) return;
+
+    const engine = label === 'Sawtooth' ? 'synth' : 'tanpura';
     if (appState.state.drone.engine === engine && appState.state.drone.isPlaying) {
       stopDrone();
       return;
     }
-    starting = true;
-    try {
-      stopDrone();
-      appState.setDroneEngine(engine);
-      await startDrone();
-    } catch {
-      stopDrone();
-      error = 'Could not start the drone. Click a sound to retry.';
-    } finally {
-      starting = false;
-    }
+
+    void playDrone(engine);
   }
 </script>
 
@@ -50,6 +65,8 @@
         max="0"
         value={appState.state.drone.volume}
         oninput={handleVolumeChange}
+        onchange={activateFromSlider}
+        onclick={activateFromSlider}
       />
     </label>
   </div>

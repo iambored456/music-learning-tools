@@ -4,6 +4,7 @@ import SynthEngine from './initAudio.ts';
 import { triggerAdsrPlayhead } from '@components/audio/adsr/adsrPlayheadCanvas.ts';
 import { Note } from 'tonal';
 import type { PlacedNote } from '@mlt/types';
+import { isPitchAllowed, limitedAppOptions } from '@/core/limitedAppLink.ts';
 
 interface TriggeredNotes {
   pitches: string[];
@@ -55,7 +56,10 @@ function updateSpacebarNote(): void {
     .reverse()
     .find(note => !note.isDrum);
 
-  currentSpacebarNote = lastPitchNote ? getPitchForNote(lastPitchNote) : 'C4';
+  const fixedRange = limitedAppOptions?.pitchRange;
+  const middleC = store.state.fullRowData.findIndex(row => row.toneNote === 'C4');
+  const defaultRow = fixedRange ? Math.max(fixedRange.topIndex, Math.min(middleC, fixedRange.bottomIndex)) : middleC;
+  currentSpacebarNote = lastPitchNote ? getPitchForNote(lastPitchNote) : (store.state.fullRowData[defaultRow]?.toneNote ?? 'C4');
 }
 
 // NEW: Helper function to get chord notes based on the current active chord shape
@@ -107,6 +111,13 @@ export function initSpacebarHandler(): void {
       } else {
         pitchesToPlay = [currentSpacebarNote];
       }
+    }
+
+    if (limitedAppOptions?.pitchRange) {
+      pitchesToPlay = pitchesToPlay.filter(pitch => {
+        const midi = Note.midi(pitch);
+        return midi !== null && isPitchAllowed(store.state.fullRowData.findIndex(row => row.midi === midi));
+      });
     }
 
     if (pitchesToPlay.length > 0 && toolColor && noteToPlay) {

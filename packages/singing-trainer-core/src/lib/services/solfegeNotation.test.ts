@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 import { generateRowDataForMidiRange } from '@mlt/pitch-data';
 import { ladukhinLines } from '../constants/ladukhin.js';
-import { createSolfegeNotation, solfegeMidi, solfegeRowOffsets } from './solfegeNotation.js';
+import { createSolfegeNotation, solfegeDoMidi, solfegeMidi, solfegeRowOffsets } from './solfegeNotation.js';
 
 const gamut = generateRowDataForMidiRange(21, 108);
 
@@ -30,6 +30,30 @@ describe('Ladukhin Student Notation mapping', () => {
     }
     const tonic = notation.placedNotes.find(note => gamut[note.row]!.midi === 55)!;
     expect(notation.getScaleDegreeLabel(tonic).label).toBe('1');
+  });
+
+  it('anchors minor La to speaking pitch while keeping Do as the grid reference', () => {
+    const line = ladukhinLines.find(row => row.number === 501)!;
+    const speakingMidi = 55;
+    const sourceLa = 57;
+    const gridDoMidi = solfegeDoMidi(speakingMidi, sourceLa, 'equal');
+    const notation = createSolfegeNotation(line, gridDoMidi, gamut);
+    const la = notation.placedNotes[0]!;
+    const doNote = notation.placedNotes[3]!;
+
+    expect(gridDoMidi).toBe(58);
+    expect(gamut[la.row]!.midi).toBe(speakingMidi);
+    expect(gamut[doNote.row]!.midi).toBe(gridDoMidi);
+    expect(notation.getScaleDegreeLabel(la).label).toBe('6');
+    expect(notation.getScaleDegreeLabel(doNote).label).toBe('1');
+    expect(solfegeMidi(sourceLa, gridDoMidi, 'equal')).toBe(speakingMidi);
+
+    const tunedDoMidi = solfegeDoMidi(speakingMidi, sourceLa, 'just');
+    const offsets = solfegeRowOffsets(gamut, gridDoMidi, 'just', tunedDoMidi)!;
+    expect(solfegeMidi(sourceLa, tunedDoMidi, 'just')).toBeCloseTo(speakingMidi);
+    expect(2 ** ((tunedDoMidi - speakingMidi) / 12)).toBeCloseTo(6 / 5);
+    expect(offsets[la.row]).toBeCloseTo(0);
+    expect(gridDoMidi - offsets[doNote.row]!).toBeCloseTo(tunedDoMidi);
   });
 
   it('preserves note durations in eighth-note canvas columns for every line', () => {

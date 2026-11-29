@@ -76,4 +76,13 @@ describe('assemblySizing', () => {
     expect(pitchOnly.pitchViewportHeight).toBe(798);
     expect(pitchOnly.assemblyHeight).toBe(798);
   });
+
+  it('fits a limited drum grid using only the enabled rows', () => {
+    const full = resolveNotationAssemblySizing({ availableHeight: 800, rowCount: 20 });
+    const limited = resolveNotationAssemblySizing({ availableHeight: 800, rowCount: 20, drumRowCount: 1 });
+
+    expect(limited.drumCanvasHeight).toBe(limited.drumRowHeight);
+    expect(limited.pitchViewportHeight).toBeGreaterThan(full.pitchViewportHeight);
+    expect(limited.fitsAvailableHeight).toBe(true);
+  });
 });

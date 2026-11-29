@@ -10,6 +10,7 @@
   import columnMapService from '@services/columnMapService.ts';
   import LayoutService from '@services/layoutService.ts';
   import { preloadDrumSamples } from '@services/transport/drumManager.ts';
+  import { getVolumeWaveCount } from '@utils/volumeWaves.ts';
   import { notificationSystem } from '../ui/NotificationModal.svelte';
   import {
     convertToSnapshot,
@@ -40,7 +41,6 @@
   let leftLegendCanvas: HTMLElement | null = null;
   let rightLegendToggleBtn: HTMLElement | null = null;
   let rightLegendCanvas: HTMLElement | null = null;
-  let pitchGridContainer: HTMLElement | null = null;
 
   // Handoff button
   let takeToSingingTrainerBtn: HTMLElement | null = null;
@@ -96,7 +96,7 @@
   function handleVolumeChange(this: HTMLInputElement) {
     const value = parseInt(this.value, 10);
     const dB = (value === 0) ? -Infinity : (value / 100) * 37.5 - 50;
-    volumeIconBtn?.querySelector('img')?.classList.toggle('volume-icon-muted', value === 0);
+    volumeIconBtn?.setAttribute('data-volume-waves', String(getVolumeWaveCount(value / 100)));
     store.emit('volumeChanged', dB);
     storeVolume(value);
   }
@@ -129,15 +129,7 @@
     if (!button) return;
     const label = button.querySelector<HTMLElement>('.sidebar-button-text') ?? button;
     label.textContent = isVisible ? hideLabel : showLabel;
-    button.classList.toggle('active', !isVisible);
     button.setAttribute('aria-pressed', String(!isVisible));
-  }
-
-  function syncLegendTransparency(): void {
-    pitchGridContainer?.classList.toggle(
-      'has-hidden-legend',
-      !isLeftLegendVisible || !isRightLegendVisible
-    );
   }
 
   function handleDrumGridToggle() {
@@ -168,7 +160,6 @@
       leftLegendCanvas.style.display = isLeftLegendVisible ? 'block' : 'none';
     }
     syncVisibilityButton(leftLegendToggleBtn, isLeftLegendVisible, 'Hide Left Legend', 'Show Left Legend');
-    syncLegendTransparency();
     setTimeout(() => LayoutService.recalculateLayout(), 10);
   }
 
@@ -178,7 +169,6 @@
       rightLegendCanvas.style.display = isRightLegendVisible ? 'block' : 'none';
     }
     syncVisibilityButton(rightLegendToggleBtn, isRightLegendVisible, 'Hide Right Legend', 'Show Right Legend');
-    syncLegendTransparency();
     setTimeout(() => LayoutService.recalculateLayout(), 10);
   }
 
@@ -280,7 +270,6 @@
     leftLegendCanvas = document.getElementById('legend-left-canvas');
     rightLegendToggleBtn = document.getElementById('hide-rightlegend-toggle');
     rightLegendCanvas = document.getElementById('legend-right-canvas');
-    pitchGridContainer = document.getElementById('pitch-grid-container');
 
     // Handoff button
     takeToSingingTrainerBtn = document.getElementById('take-to-singing-trainer-button');
@@ -329,7 +318,6 @@
     syncVisibilityButton(buttonGridToggleBtn, isButtonGridVisible, 'Hide Button Grid', 'Show Button Grid');
     syncVisibilityButton(leftLegendToggleBtn, isLeftLegendVisible, 'Hide Left Legend', 'Show Left Legend');
     syncVisibilityButton(rightLegendToggleBtn, isRightLegendVisible, 'Hide Right Legend', 'Show Right Legend');
-    syncLegendTransparency();
 
     // Handoff button event listener
     if (takeToSingingTrainerBtn) {

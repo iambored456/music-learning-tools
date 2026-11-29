@@ -6,7 +6,7 @@
  */
 
 import type { PitchRowData, MacrobeatGrouping, MacrobeatBoundaryStyle, TonicSign } from '@mlt/types';
-import type { CoordinateUtils } from '../types.js';
+import type { CoordinateUtils, PitchGridBaseProps } from '../types.js';
 import { getPitchRowBounds } from './coordinateUtils.js';
 
 // ============================================================================
@@ -29,6 +29,7 @@ export interface HorizontalLinesConfig {
   horizontalGridStyle?: 'default' | 'student-notation';
   /** Optional color for the emphasized solid reference line. */
   horizontalGridReferenceLineColor?: string;
+  horizontalGridAccent?: PitchGridBaseProps['horizontalGridAccent'];
   /** Optional color for the ordinary solid pitch lines. */
   horizontalGridDefaultLineColor?: string;
   /** Optional pixel width for the ordinary solid pitch lines. */
@@ -277,6 +278,7 @@ export function drawHorizontalLines(
     horizontalGridStyle = 'default',
     horizontalGridReferencePitchClass,
     horizontalGridReferenceLineColor = '#adb5bd',
+    horizontalGridAccent,
     horizontalGridDefaultLineColor = '#ced4da',
     horizontalGridDefaultLineWidth,
     horizontalGridDashedLineWidth,
@@ -302,7 +304,8 @@ export function drawHorizontalLines(
     const pitchClass = resolveRowPitchClass(row);
     if (pitchClass === null) continue;
 
-    const intervalFromReference = (pitchClass - referencePitchClass + 12) % 12;
+    const accent = horizontalGridAccent?.midi === row.midi ? horizontalGridAccent : undefined;
+    const intervalFromReference = accent ? 0 : (pitchClass - referencePitchClass + 12) % 12;
     if (SKIPPED_INTERVALS_FROM_REFERENCE.has(intervalFromReference)) continue;
     if (horizontalGridStyle !== 'student-notation' && FILLED_INTERVAL_BORDER_INTERVALS.has(intervalFromReference)) continue;
 
@@ -340,7 +343,7 @@ export function drawHorizontalLines(
       ctx.moveTo(startX, y);
       ctx.lineTo(finalEndX, y);
       ctx.lineWidth = style.lineWidth;
-      ctx.strokeStyle = style.color;
+      ctx.strokeStyle = accent?.color ?? style.color;
       ctx.setLineDash(style.dash);
       ctx.stroke();
       ctx.setLineDash([]);

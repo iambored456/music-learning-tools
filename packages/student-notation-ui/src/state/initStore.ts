@@ -16,16 +16,24 @@ import {
 
 import type { AppState } from '@mlt/types';
 import logger from '@utils/logger.ts';
+import { enabledMainTabs, enabledNoteVoices, isPitchAllowed, isTabToolEnabled, limitedAppOptions, type NoteShape } from '@/core/limitedAppLink.ts';
+import type { TabTool } from '@/core/limitedTabTools.ts';
 
 logger.moduleLoaded('EngineStore', 'general');
 
 const STORAGE_KEY = 'studentNotationState';
+const storageScope = limitedAppOptions ? `limited:${JSON.stringify(limitedAppOptions)}:` : '';
+const STAMP_TOOLS: ReadonlyMap<string, TabTool> = new Map([
+  ['sixteenthStamp', 'fourSixteenths'],
+  ['sixteenthThreeStamp', 'threeSixteenths'],
+  ['tripletStamp', 'triplets']
+]);
 
 // Create localStorage adapter
 const localStorageAdapter: StorageAdapter = {
-  getItem: (key: string) => localStorage.getItem(key),
-  setItem: (key: string, value: string) => localStorage.setItem(key, value),
-  removeItem: (key: string) => localStorage.removeItem(key)
+  getItem: (key: string) => localStorage.getItem(storageScope + key),
+  setItem: (key: string, value: string) => localStorage.setItem(storageScope + key, value),
+  removeItem: (key: string) => localStorage.removeItem(storageScope + key)
 };
 
 // Log wrapper for engine callbacks
@@ -130,7 +138,7 @@ const store: StoreInstance = createStore({
   storage: localStorageAdapter,
   onClearState: () => {
     // App-specific behavior: reload the page when state is cleared
-    localStorage.removeItem('effectDialValues');
+    localStorageAdapter.removeItem('effectDialValues');
     window.location.reload();
   },
   noteActionCallbacks: {
@@ -163,6 +171,45 @@ const store: StoreInstance = createStore({
     log: (level, message, data) => logWrapper(level, 'sixteenthThreeStampActions', message, data)
   }
 });
+
+if (limitedAppOptions) {
+  const { notes, pitchRange, startingPitchRange } = limitedAppOptions;
+  const setNote = store.setSelectedNote;
+  const setTool = store.setSelectedTool;
+  const addNote = store.addNote;
+  store.setSelectedNote = (shape, color) => {
+    const allowedShape: NoteShape | undefined = notes.includes(shape) ? shape : notes[0];
+    const allowedColor = enabledNoteVoices.find(voice => voice.color === color)?.color ?? enabledNoteVoices[0]!.color;
+    if (allowedShape) { setNote(allowedShape, allowedColor); }
+  };
+  store.setSelectedTool = (tool, tonicNumber, drawTool) => {
+    if (tool === 'note' && !notes.length) { setTool('select'); return; }
+    if (tool === 'chord' && (!enabledMainTabs.includes('chords')
+      || !(isTabToolEnabled('intervals') || isTabToolEnabled('chordPresets')))) { return; }
+    if (tool === 'tonicization' && (!enabledMainTabs.includes('pitch') || !isTabToolEnabled('tonicModes'))) { return; }
+    if (tool === 'draw') {
+      const drawing = drawTool ?? store.state.selectedDrawTool;
+      if (!enabledMainTabs.includes('pitch') || ((drawing === 'arrow' || drawing === 'text' || drawing === 'marker')
+        && !isTabToolEnabled(drawing))) { return; }
+    }
+    if (tool === 'modulation' && (!enabledMainTabs.includes('rhythm') || !isTabToolEnabled('modulation'))) { return; }
+    const stamp = STAMP_TOOLS.get(tool);
+    if (stamp && (!enabledMainTabs.includes('rhythm') || !isTabToolEnabled(stamp))) { return; }
+    setTool(tool, tonicNumber, drawTool);
+  };
+  if (pitchRange) {
+    const setRange = store.setPitchRange;
+    store.setPitchRange = () => setRange({ ...pitchRange });
+    store.setPitchRange(pitchRange);
+  } else if (startingPitchRange && store.isColdStart) {
+    store.setPitchRange(startingPitchRange);
+  }
+  store.addNote = note => {
+    if (!note.isDrum && (!isPitchAllowed(note.globalRow ?? note.row ?? -1)
+      || (limitedAppOptions?.voiceCount && note.color && !enabledNoteVoices.some(voice => voice.color === note.color)))) { return null; }
+    return addNote.call(store, note);
+  };
+}
 
 // Re-export pitch rows alongside the store for shared consumers.
 export { fullRowData };

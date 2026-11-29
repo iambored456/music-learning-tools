@@ -6,7 +6,7 @@ import {
   getNoteSegmentEntry, drawNoteGlyph, getNoteTailYOffset, getNoteLabelCategory,
   getNoteLabelFontSize, resolveNoteLabelLayout, createNotationTargetGeometry,
 } from '../src/canvas/notePrimitives';
-import { drawSingleColumnOvalNote, drawTwoColumnOvalNote, type NoteRenderContext } from '../src/canvas/PitchGrid/renderers/notes';
+import { drawLyricHighlight, drawSingleColumnOvalNote, drawTwoColumnOvalNote, type NoteRenderContext } from '../src/canvas/PitchGrid/renderers/notes';
 
 const note = (overrides: Partial<PlacedNote> = {}): PlacedNote => ({
   uuid: 'note-100-a', shape: 'circle', row: 4, globalRow: 4,
@@ -29,20 +29,60 @@ test('notation targets keep quarter notes circular at 1:1 and share notation gly
 
 function recordingContext() {
   const shapes: unknown[][] = [], stops: unknown[][] = [], strokes: unknown[][] = [];
+  const text: unknown[][] = [];
+  const fills: string[] = [];
   let clips = 0;
   const ctx = {
-    strokeStyle: '', lineWidth: 0, shadowBlur: 0, shadowOffsetX: 0,
+    strokeStyle: '', lineWidth: 0, shadowBlur: 0, shadowOffsetX: 0, font: '', textAlign: '', fillStyle: '',
     save() {}, restore() {}, beginPath() {}, closePath() {},
     ellipse(...args: unknown[]) { shapes.push(['ellipse', ...args]); },
     arc(...args: unknown[]) { shapes.push(['arc', ...args]); },
     lineTo(...args: unknown[]) { shapes.push(['lineTo', ...args]); },
     moveTo(...args: unknown[]) { shapes.push(['moveTo', ...args]); },
+    rect(...args: unknown[]) { shapes.push(['rect', ...args]); },
+    roundRect(...args: unknown[]) { shapes.push(['roundRect', ...args]); },
+    fill() { fills.push(ctx.fillStyle); },
+    measureText() { return { width: 42 }; },
     clip() { clips++; }, fillRect() {},
     createRadialGradient() { return { addColorStop(...args: unknown[]) { stops.push(args); } }; },
     stroke(path?: Path2D) { strokes.push([ctx.strokeStyle, ctx.lineWidth, ctx.shadowBlur, path]); },
+    fillText(...args: unknown[]) { text.push([ctx.textAlign, ctx.font, ...args]); },
   };
-  return { ctx: ctx as unknown as CanvasRenderingContext2D, shapes, stops, strokes, clips: () => clips };
+  return { ctx: ctx as unknown as CanvasRenderingContext2D, shapes, stops, strokes, text, fills, clips: () => clips };
 }
+
+test('lyrics start inside each note outline and keep their full width across durations', () => {
+  const context = {
+    config: { cellWidth: 20, cellHeight: 40, columnWidths: [1, 1, 1, 1, 1], degreeDisplayMode: 'diatonic', longNoteStyle: 'style2' },
+    coords: { getColumnX: (column: number) => 100 + column * 20, getRowY: () => 40 },
+    allNotes: [],
+    getScaleDegreeLabel: () => ({ label: 'sound', isAccidental: false, isLyric: true }),
+  } as unknown as NoteRenderContext;
+  const { ctx, shapes, text, fills, clips } = recordingContext();
+  const short = note({ shape: 'oval', endColumnIndex: 0 });
+  const long = note({ startColumnIndex: 1, endColumnIndex: 4 });
+  drawLyricHighlight(ctx, context, short, 4);
+  drawLyricHighlight(ctx, context, long, 4);
+  drawSingleColumnOvalNote(ctx, context, short, 4);
+  drawTwoColumnOvalNote(ctx, context, long, 4);
+
+  assert.equal(clips(), 2);
+  assert.deepEqual(fills, ['#fff', '#fff']);
+  const extensions = shapes.filter(([shape]) => shape === 'rect');
+  assert.equal(extensions.length, 1, 'only the syllable on the short note overflows');
+  assert.equal(extensions[0]?.[1], 110, 'the backing extends through the right half of the oval');
+  assert.ok(Math.abs(Number(extensions[0]?.[3]) - 39.8) < 0.001, 'the backing ends just beyond the lyric');
+  assert.deepEqual(shapes.filter(([shape]) => shape === 'roundRect').map(([shape, x, , width]) => [shape, x, width]), [
+    ['roundRect', 103.8, 46],
+    ['roundRect', 123.8, 46],
+  ]);
+  assert.deepEqual(shapes[0], shapes[shapes.findLastIndex(([shape]) => shape === 'ellipse')]);
+  assert.deepEqual(text.map(([align, , label, x, , maxWidth]) => [align, label, x, maxWidth]), [
+    ['left', 'sound', 105.8, undefined],
+    ['left', 'sound', 125.8, undefined],
+  ]);
+  assert.equal(text[0]?.[1], text[1]?.[1]);
+});
 
 test('overlapping voices retain the same head position, regardless of UUID/voice order', () => {
   const first = createNotationNoteGeometry(note(), options)!;

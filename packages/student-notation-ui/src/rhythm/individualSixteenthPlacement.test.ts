@@ -93,13 +93,20 @@ describe('individual sixteenths', () => {
     expect(canPlaceIndividualSixteenth(store.state, 4.5, 10, color)).toBe(true);
   });
 
-  it('drags a note to a half-cell and another pitch without stretching it', () => {
+  it.each(['diamond', 'oval'] as const)('grows a %s from its original onset and shrinks on drag back', shape => {
+    store.setSelectedNote(shape, color);
     const tool = new PitchGridNoteToolInteractor();
     const placed = tool.attemptPlaceNoteAt(0, 10, interaction(), new Set(), options);
-    const moved = tool.handleActiveNoteDrag(1.5, 12, placed.state, options);
-    expect(moved.activeNote).toMatchObject({ startColumnIndex: 1.5, endColumnIndex: 1.5, row: 12, globalRow: 12, durationMicrobeats: 0.5 });
-    const clicked = tool.handleExistingNoteMouseDown(1.5, 12, interaction(), options);
-    expect(clicked.state.activeNote?.uuid).toBe(moved.activeNote?.uuid);
+    const eighth = tool.handleActiveNoteDrag(0.5, 12, placed.state, options);
+    expect(eighth.activeNote).toMatchObject({ shape: 'oval', startColumnIndex: 0, endColumnIndex: 0, globalRow: 12 });
+    expect(eighth.activeNote?.durationMicrobeats).toBeUndefined();
+    const quarter = tool.handleActiveNoteDrag(1, 12, eighth, options);
+    expect(quarter.activeNote).toMatchObject({ shape: 'circle', endColumnIndex: 1 });
+    const stadium = tool.handleActiveNoteDrag(2, 12, quarter, options);
+    expect(stadium.activeNote).toMatchObject({ shape: 'circle', endColumnIndex: 2, uuid: placed.state.activeNote?.uuid });
+    const shrunk = tool.handleActiveNoteDrag(0, 12, stadium, options);
+    expect(shrunk.activeNote).toMatchObject({ shape, startColumnIndex: 0, endColumnIndex: 0 });
+    expect(shrunk.activeNote?.durationMicrobeats).toBe(shape === 'diamond' ? 0.5 : undefined);
   });
 
   it('blocks a drag into another note and permits staying on itself', () => {
@@ -107,7 +114,7 @@ describe('individual sixteenths', () => {
     const placed = tool.attemptPlaceNoteAt(0, 10, interaction(), new Set(), options);
     store.state.placedNotes.push(note(1.5));
     tool.handleActiveNoteDrag(1.5, 10, placed.state, options);
-    expect(placed.state.activeNote?.startColumnIndex).toBe(0);
+    expect(placed.state.activeNote).toMatchObject({ shape: 'diamond', startColumnIndex: 0, endColumnIndex: 0 });
     expect(canPlaceIndividualSixteenth(store.state, 0, 10, color, placed.state.activeNote!.uuid)).toBe(true);
   });
 

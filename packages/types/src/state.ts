@@ -42,6 +42,7 @@ export type { Annotation } from './annotations.js';
  * History entry for undo/redo
  */
 export interface HistoryEntry {
+  appendedMeasureStart?: number;
   macrobeatGroupings: MacrobeatGrouping[];
   macrobeatBoundaryStyles: MacrobeatBoundaryStyle[];
   hasAnacrusis: boolean;
@@ -81,6 +82,7 @@ export interface AppState {
   macrobeatBoundaryStyles: MacrobeatBoundaryStyle[];
   hasAnacrusis: boolean;
   baseMicrobeatPx: number;
+  appendedMeasureStart?: number;
   tempoModulationMarkers: ModulationMarker[];
   selectedModulationRatio: ModulationRatio | null;
 
@@ -161,6 +163,7 @@ export interface Store {
 
   // Note actions
   addNote(note: Partial<PlacedNote>): PlacedNote | null;
+  setNoteDuration(note: PlacedNote, shape: PlacedNote['shape'], end: CanvasSpaceColumn): void;
   updateNoteTail(note: PlacedNote, newEndColumn: CanvasSpaceColumn): void;
   updateMultipleNoteTails(notes: PlacedNote[], newEndColumn: CanvasSpaceColumn): void;
   updateNoteRow(note: PlacedNote, newRow: number): void;

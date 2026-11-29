@@ -2,6 +2,7 @@ import '@mlt/motion-preference';
 import template from './template.html?raw';
 import './style.css';
 import { initStudentNotation, teardownStudentNotation } from './core/main.ts';
+import { applyLimitedAppControls } from './core/limitedAppLink.ts';
 
 export type StudentNotationInstance = {
   destroy: () => void;
@@ -114,6 +115,7 @@ export function mountStudentNotation(container: HTMLElement): StudentNotationIns
 
   container.innerHTML = template;
 
+  applyLimitedAppControls(container);
   rewriteAssetUrls(container);
 
   initStudentNotation();

@@ -13,7 +13,7 @@
 
 import * as Tone from 'tone';
 import { getNoteEndColumn } from '@mlt/types';
-import { createTimeMapCalculator, type TimeMapCalculatorInstance } from '../transport/timeMapCalculator.js';
+import { createTimeMapCalculator, getPlaybackStartTick, type TimeMapCalculatorInstance } from '../transport/timeMapCalculator.js';
 import { createDrumManager } from '../transport/drumManager.js';
 import type { DrumManagerInstance } from '../transport/types.js';
 import type {
@@ -1049,8 +1049,8 @@ export function createTransportService(config: TransportConfig): TransportServic
           const musicalDuration = timeMapCalculator?.getMusicalEndTime() ?? 0;
           const loopStart = resolvePlaybackStart(state);
 
-          timeMapCalculator?.setLoopBounds(loopStart, musicalDuration, state.tempo);
           Tone.Transport.bpm.value = state.tempo;
+          timeMapCalculator?.setLoopBounds(loopStart, musicalDuration, state.tempo);
 
           const scheduleStartMs = nowMs();
           scheduleNotes();
@@ -1065,7 +1065,7 @@ export function createTransportService(config: TransportConfig): TransportServic
             startTime: Number(startTime.toFixed(4)),
             transportSeconds: Number(Tone.Transport.seconds.toFixed(4))
           });
-          Tone.Transport.start(startTime, loopStart);
+          Tone.Transport.start(startTime, getPlaybackStartTick(loopStart));
           finishBufferingAt(startTime, runToken);
 
           // In standard mode, animate playhead here. In highway mode, the highway service handles visuals

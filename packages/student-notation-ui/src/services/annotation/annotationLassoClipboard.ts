@@ -8,6 +8,7 @@ import {
 import { canPlaceIndividualSixteenth } from '@/rhythm/individualSixteenthPlacement.ts';
 import { canvasToTime, timeToCanvas } from '@services/columnMapService.ts';
 import type { RendererOptions } from '@components/canvas/PitchGrid/renderers/rendererUtils.ts';
+import { limitedAppOptions } from '@/core/limitedAppLink.ts';
 import type {
   AppState,
   CanvasSpaceColumn,
@@ -69,6 +70,7 @@ function generateId(prefix: string): string {
 }
 
 function getRowLimit(state: AppState): number | null {
+  if (limitedAppOptions?.pitchRange) return limitedAppOptions.pitchRange.bottomIndex;
   const rowCount = state.fullRowData?.length ?? 0;
   return rowCount > 0 ? rowCount - 1 : null;
 }
@@ -141,12 +143,12 @@ function getSelectionBounds(items: ClipboardItem[], state: AppState): SelectionB
   }, initial);
 }
 
-function constrainOffset(desiredOffset: number, minValue: number, maxValue: number, limit: number | null): number {
+function constrainOffset(desiredOffset: number, minValue: number, maxValue: number, limit: number | null, lowerBound = 0): number {
   if (limit === null) {
     return desiredOffset;
   }
 
-  const minOffset = Math.ceil(-minValue);
+  const minOffset = Math.ceil(lowerBound - minValue);
   const maxOffset = Math.floor(limit - maxValue);
 
   if (desiredOffset >= minOffset && desiredOffset <= maxOffset) {
@@ -165,7 +167,8 @@ function getPasteOffsets(items: ClipboardItem[], state: AppState, pasteCount: nu
   const bounds = getSelectionBounds(items, state);
   return {
     col: constrainOffset(DEFAULT_PASTE_COL_OFFSET * pasteCount, bounds.minCol, bounds.maxCol, getColumnLimit(state)),
-    row: constrainOffset(DEFAULT_PASTE_ROW_OFFSET * pasteCount, bounds.minRow, bounds.maxRow, getRowLimit(state))
+    row: constrainOffset(DEFAULT_PASTE_ROW_OFFSET * pasteCount, bounds.minRow, bounds.maxRow, getRowLimit(state),
+      limitedAppOptions?.pitchRange?.topIndex)
   };
 }
 
@@ -176,7 +179,7 @@ function offsetRow(item: ClipboardItem, rowOffset: number, state: AppState): num
     return nextRow;
   }
 
-  return Math.max(0, Math.min(rowLimit, nextRow));
+  return Math.max(limitedAppOptions?.pitchRange?.topIndex ?? 0, Math.min(rowLimit, nextRow));
 }
 
 function resolvePlayableTimeIndex(canvasCol: number, state: AppState, direction: number): number | null {

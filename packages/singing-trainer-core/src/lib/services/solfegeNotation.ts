@@ -20,23 +20,34 @@ export function solfegeMidi(sourceMidi: number, tonicMidi: number, tuning: Solfe
   return tuning === 'just' ? solfegeJustMidi(sourceMidi, tonicMidi) : tonicMidi + sourceMidi - SOLFEGE_SOURCE_TONIC;
 }
 
-/** Gamut rows run from high to low: a flatter pitch has a positive row offset. */
-export function solfegeRowOffsets(rows: PitchRowData[], tonicMidi: number, tuning: SolfegeTuningMode): number[] | undefined {
-  if (tuning === 'equal') return undefined;
-  return rows.map(row => typeof row.midi === 'number'
-    ? row.midi - solfegeMidi(row.midi - tonicMidi + SOLFEGE_SOURCE_TONIC, tonicMidi, tuning) : 0);
+/** Find the pitch of Do that puts the chosen source degree at Speaking Pitch. */
+export function solfegeDoMidi(speakingMidi: number, sourceSpeakingMidi: number, tuning: SolfegeTuningMode): number {
+  return speakingMidi - solfegeMidi(sourceSpeakingMidi, 0, tuning);
 }
 
-/** Source C4 becomes the singer's speaking pitch; columns represent eighth notes. */
-export function createSolfegeNotation(line: SolfegeLine, speakingMidi: number, fullRowData: PitchRowData[]) {
+/** Gamut rows run from high to low: a flatter pitch has a positive row offset. */
+export function solfegeRowOffsets(
+  rows: PitchRowData[],
+  gridDoMidi: number,
+  tuning: SolfegeTuningMode,
+  tunedDoMidi = gridDoMidi,
+): number[] | undefined {
+  if (tuning === 'equal') return undefined;
+  return rows.map(row => typeof row.midi === 'number'
+    ? row.midi - solfegeMidi(row.midi - gridDoMidi + SOLFEGE_SOURCE_TONIC, tunedDoMidi, tuning) : 0);
+}
+
+/** Source C4 becomes the grid's Do; columns represent eighth notes. */
+export function createSolfegeNotation(line: SolfegeLine, gridDoMidi: number, fullRowData: PitchRowData[], showLyrics = false) {
   const labels = new Map<string, string>();
   const placedNotes: PlacedNote[] = line.notes.flatMap((note, index) => {
     if (note.midi === null) return [];
-    const midi = note.midi + speakingMidi - SOLFEGE_SOURCE_TONIC;
+    const midi = note.midi + gridDoMidi - SOLFEGE_SOURCE_TONIC;
     const globalRow = fullRowData.findIndex(row => row.midi === midi);
     if (globalRow < 0) throw new Error(`Solfege pitch ${midi} is outside the pitch gamut`);
     const uuid = `ladukhin-${line.number}-${index}`;
-    labels.set(uuid, degrees[((note.midi - SOLFEGE_SOURCE_TONIC) % 12 + 12) % 12]!);
+    const label = showLyrics ? note.lyric : degrees[((note.midi - SOLFEGE_SOURCE_TONIC) % 12 + 12) % 12];
+    if (label) labels.set(uuid, label);
     return [{
       uuid, row: globalRow, globalRow,
       startColumnIndex: (note.beat * SOLFEGE_COLUMNS_PER_BEAT) as CanvasSpaceColumn,
@@ -52,6 +63,6 @@ export function createSolfegeNotation(line: SolfegeLine, speakingMidi: number, f
   return {
     placedNotes, macrobeatGroupings, macrobeatBoundaryStyles,
     columnWidths: Array.from({ length: line.durationBeats * SOLFEGE_COLUMNS_PER_BEAT }, () => 1),
-    getScaleDegreeLabel: (note: PlacedNote) => ({ label: labels.get(note.uuid) ?? null, isAccidental: false }),
+    getScaleDegreeLabel: (note: PlacedNote) => ({ label: labels.get(note.uuid) ?? null, isAccidental: false, isLyric: showLyrics }),
   };
 }

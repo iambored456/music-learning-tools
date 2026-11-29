@@ -8,6 +8,7 @@ import { isPlayableColumn } from '@services/columnMapService.ts';
 import DrumPlayheadRenderer from './drumPlayheadRenderer.ts';
 import { getLogicalCanvasWidth, getLogicalCanvasHeight } from '@utils/canvasDimensions.ts';
 import { getDrumRowHeightFromCellHeight, getDrumShapeBoxHeightFromCellWidth } from '@utils/drumGridSizing.ts';
+import { getVolumeWaveCount } from '@utils/volumeWaves.ts';
 import { getDrumGridCellsBetween, type DrumGridCell } from './drumGridDrag.ts';
 import { invokeInitAudioHandler } from '@services/runtimeGlobals.ts';
 import {
@@ -30,6 +31,7 @@ import hiHatIconUrl from '../../../../public/assets/drums/hi-hat.svg?url';
 import snareIconUrl from '../../../../public/assets/drums/snare.svg?url';
 import bassDrumIconUrl from '../../../../public/assets/drums/bass-drum.svg?url';
 import type { CanvasSpaceColumn } from '@mlt/types';
+import { drumRowOrder, enabledDrumRows } from '@/core/limitedAppLink.ts';
 
 /**
  * COORDINATE SYSTEM NOTE:
@@ -38,7 +40,7 @@ import type { CanvasSpaceColumn } from '@mlt/types';
  */
 
 type DrumTrack = 'H' | 'M' | 'L';
-const DRUM_TRACKS: DrumTrack[] = ['H', 'M', 'L'];
+const DRUM_TRACKS = enabledDrumRows;
 const DRUM_TRACK_LABELS: Record<DrumTrack, string> = {
   H: 'Hi Hat',
   M: 'Snare',
@@ -406,14 +408,14 @@ function drawGhostNote(colIndex: number, rowIndex: number): void {
   const shapeBoxHeight = getDrumShapeBoxHeight();
   const y = rowIndex * rowHeight + (rowHeight - shapeBoxHeight) / 2;
   const cellWidth = getModulatedCellWidth(colIndex);
-  const drumTrack = DRUM_TRACKS[rowIndex as 0 | 1 | 2];
+  const drumTrack = DRUM_TRACKS[rowIndex];
   if (!drumTrack) {return;}
   const animationScale = DrumPlayheadRenderer.getAnimationScale(colIndex, drumTrack);
 
   const selectedColor = (store.state.selectedTool as { color?: string } | undefined)?.color ?? '#212529';
   drumHoverCtx.globalAlpha = 0.4;
   drumHoverCtx.fillStyle = selectedColor;
-  drawDrumShape(drumHoverCtx, rowIndex, x, y, cellWidth, shapeBoxHeight, animationScale);
+  drawDrumShape(drumHoverCtx, drumRowOrder.indexOf(drumTrack), x, y, cellWidth, shapeBoxHeight, animationScale);
   drumHoverCtx.globalAlpha = 1.0;
 }
 
@@ -429,7 +431,7 @@ function getDrumColumnCount(): number {
 }
 
 function cycleDrumCellOnce(column: number, row: number): boolean {
-  const drumTrack = DRUM_TRACKS[row as 0 | 1 | 2];
+  const drumTrack = DRUM_TRACKS[row];
   if (!drumTrack || column < 0 || column >= getDrumColumnCount()) return false;
   if (!isPlayableColumn(column, store.state)) return false;
 
@@ -477,14 +479,14 @@ function handleMouseMove(event: MouseEvent): void {
     colIndex < 0 ||
     colIndex >= maxColumn ||
     rowIndex < 0 ||
-    rowIndex > 2
+    rowIndex >= DRUM_TRACKS.length
   ) {
     handleMouseLeave();
     return;
   }
 
   clearHover();
-  const drumTrack = DRUM_TRACKS[rowIndex as 0 | 1 | 2];
+  const drumTrack = DRUM_TRACKS[rowIndex];
   if (!drumTrack) {return;}
 
   if (isDrumPaintActive) {
@@ -503,10 +505,15 @@ function handleMouseMove(event: MouseEvent): void {
     drawHoverHighlight(colIndex, rowIndex, 'rgba(220, 53, 69, 0.3)');
   } else if (store.state.selectedTool === 'eraser') {
     drawHoverHighlight(colIndex, rowIndex, 'rgba(220, 53, 69, 0.3)');
-  } else if (store.state.selectedTool === 'note') {
+  } else if (canPaintDrums()) {
     drawHoverHighlight(colIndex, rowIndex, 'rgba(74, 144, 226, 0.2)');
     drawGhostNote(colIndex, rowIndex);
   }
+}
+
+function canPaintDrums(): boolean {
+  const { selectedTool } = store.state;
+  return selectedTool === 'note' || selectedTool === 'select';
 }
 
 function handleMouseLeave(): void {
@@ -537,9 +544,9 @@ function handleMouseDown(event: MouseEvent): void {
   if (!isPlayableColumn(colIndex, store.state)) {return;}
 
   const drumRow = GridCoordsService.getDrumRowIndex(y);
-  if (drumRow < 0 || drumRow > 2) {return;}
+  if (drumRow < 0 || drumRow >= DRUM_TRACKS.length) {return;}
 
-  const drumTrack = DRUM_TRACKS[drumRow as 0 | 1 | 2];
+  const drumTrack = DRUM_TRACKS[drumRow];
   if (!drumTrack) {return;}
 
   if (event.button === 2 || (event.button === 0 && store.state.selectedTool === 'eraser')) {
@@ -555,7 +562,7 @@ function handleMouseDown(event: MouseEvent): void {
     return;
   }
 
-  if (event.button === 0 && store.state.selectedTool === 'note') {
+  if (event.button === 0 && canPaintDrums()) {
     isDrumPaintActive = true;
     drumPaintActionTaken = false;
     drumPaintVisitedCells.clear();
@@ -957,7 +964,7 @@ function syncDrumTrackVolumeButton(track: DrumTrack): void {
   button.setAttribute('aria-valuenow', String(percent));
   button.setAttribute('aria-valuetext', `${percent} percent`);
   button.title = `${DRUM_TRACK_LABELS[track]} volume: ${percent}% — hold and drag horizontally`;
-  button.querySelector('img')?.classList.toggle('volume-icon-muted', level === 0);
+  button.dataset.volumeWaves = String(getVolumeWaveCount(level));
 }
 
 function setDrumTrackVolumeAndSync(track: DrumTrack, level: number): void {
@@ -1093,7 +1100,7 @@ function handleDrumTrackVolumeKeyDown(event: KeyboardEvent, track: DrumTrack): v
 
 function createDrumTrackVolumeButton(track: DrumTrack, volumeIconSrc: string): HTMLButtonElement {
   const button = document.createElement('button');
-  button.className = 'drum-track-volume-button';
+  button.className = 'drum-track-volume-button volume-wave-button';
   button.type = 'button';
   button.dataset.track = track;
   button.setAttribute('role', 'slider');
@@ -1103,9 +1110,9 @@ function createDrumTrackVolumeButton(track: DrumTrack, volumeIconSrc: string): H
   button.setAttribute('aria-orientation', 'horizontal');
   button.style.gridColumn = '5';
 
-  const icon = document.createElement('img');
-  icon.src = volumeIconSrc;
-  icon.alt = '';
+  const icon = document.createElement('span');
+  icon.className = 'volume-wave-icon';
+  icon.style.maskImage = `url("${volumeIconSrc}")`;
   icon.setAttribute('aria-hidden', 'true');
   button.appendChild(icon);
   button.addEventListener('pointerdown', event => startDrumTrackVolumeGesture(event, track));

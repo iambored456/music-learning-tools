@@ -249,16 +249,18 @@
 
 .drum-left-content {
   --drum-volume-control-width: clamp(16px, calc(var(--drum-row-height, 30px) * 0.9), 30px);
+  --drum-control-gap: clamp(0px, calc(var(--drum-row-height, 30px) * 0.05), var(--space-1));
   display: grid;
   grid-template-columns: var(--drum-volume-control-width) minmax(0, 1fr) max-content minmax(0, 1fr) var(--drum-volume-control-width);
-  grid-template-rows: repeat(3, 1fr);
+  grid-template-rows: repeat(var(--drum-row-count, 3), minmax(0, 1fr));
+  container-type: size;
   align-items: stretch;
   justify-items: stretch;
   width: 100%;
   height: 100%;
   padding: clamp(0px, calc(var(--drum-row-height, 30px) * 0.08), var(--space-2));
   box-sizing: border-box;
-  gap: clamp(0px, calc(var(--drum-row-height, 30px) * 0.05), var(--space-1));
+  gap: var(--drum-control-gap);
   overflow: hidden;
 }
 
@@ -301,22 +303,18 @@
 }
 
 .drum-track-settings-button[data-track='M'] .drum-track-settings-button__icon {
-  transform: scale(0.8, 0.62);
+  transform: scale(0.64, 0.62);
   transform-origin: center;
 }
 
 .drum-track-volume-button {
   display: grid;
   place-items: center;
-  align-self: stretch;
-  width: 100%;
+  place-self: center;
+  width: min(100%, calc((100cqb - 2 * var(--drum-control-gap)) / 3));
   min-width: 0;
   min-height: 0;
-  padding: 1px;
-  border: 1px solid var(--c-border);
-  border-radius: 50%;
-  background: var(--c-surface);
-  color: var(--c-text);
+  color: #404040;
   cursor: ew-resize;
   touch-action: none;
   user-select: none;
@@ -325,19 +323,6 @@
 .drum-track-volume-button:hover,
 .drum-track-volume-button:focus-visible {
   background: var(--c-surface-muted);
-  border-color: var(--c-border-strong);
-}
-
-.drum-track-volume-button:focus-visible {
-  outline: 2px solid var(--c-accent-general);
-  outline-offset: 1px;
-}
-
-.drum-track-volume-button img {
-  width: 100%;
-  height: 100%;
-  object-fit: contain;
-  pointer-events: none;
 }
 
 .drum-track-volume-popup {
@@ -792,7 +777,7 @@
   bottom: 0;
   display: flex;
   align-items: center;
-  justify-content: center;
+  justify-content: flex-end;
   text-align: center;
   padding: 0;
   border: 1px solid var(--c-border);
@@ -807,8 +792,34 @@
   box-shadow: var(--box-shadow-sm);
 }
 
+#beat-line-button-layer .time-signature-label__layout {
+  display: grid;
+  grid-template-columns: minmax(max-content, 1fr) max-content minmax(0, 1fr);
+  align-items: center;
+  width: 100%;
+  min-width: min-content;
+  white-space: nowrap;
+}
+
+/* Reserve room for the number before centering the signature. If both
+   cannot fit, the flex alignment pins the signature to the right edge. */
+#beat-line-button-layer .time-signature-label__layout::before {
+  content: attr(data-measure-number) / "";
+  visibility: hidden;
+  padding-inline-start: clamp(2px, 0.35em, 6px);
+  padding-inline-end: 2px;
+}
+
+#beat-line-button-layer .time-signature-label__layout::before,
+#beat-line-button-layer .time-signature-label__measure-number {
+  font-size: 0.6em;
+  font-weight: 400;
+  letter-spacing: 0;
+}
+
 #beat-line-button-layer .time-signature-label__text {
   display: inline-block;
+  color: var(--c-text);
   transform: translateY(0.06em);
 }
 
@@ -817,9 +828,6 @@
   left: clamp(2px, 0.35em, 6px);
   top: 50%;
   transform: translateY(-50%);
-  font-size: 0.6em;
-  font-weight: 400;
-  letter-spacing: 0;
   opacity: 0.55;
 }
 
@@ -848,13 +856,8 @@
   overflow-x: hidden;
   overflow-y: hidden;
   min-height: 0;
-  background-color: var(--c-surface);
   border-top-right-radius: var(--border-radius-md);
   border-bottom-right-radius: var(--border-radius-md);
-}
-
-#pitch-grid-container.has-hidden-legend {
-  background-color: transparent;
 }
 
 #pitch-canvas-wrapper {
@@ -871,6 +874,10 @@
 
 #notation-grid, #playhead-canvas, #hover-canvas, #legend-left-canvas, #legend-right-canvas {
   position: absolute; top: 0; left: 0; display: block;
+}
+
+#notation-grid {
+  background-color: var(--c-surface);
 }
 
 #playhead-canvas, #hover-canvas, #drum-hover-canvas {

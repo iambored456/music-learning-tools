@@ -5,6 +5,7 @@ import {
   saveSelectedSixteenthSub
 } from '@utils/tabPersistence.ts';
 import { addPitchTabChangeListener, getActivePitchTab } from '@/svelte-ui/tabs/pitchTabState.ts';
+import { isTabToolEnabled, limitedAppOptions } from '@/core/limitedAppLink.ts';
 
 interface ToolSubtabStateOptions {
   onPitchTabChanged?: (tabId: string) => void;
@@ -13,7 +14,7 @@ interface ToolSubtabStateOptions {
 function activateRhythmStampTab(tabId: string): void {
   const buttons = document.querySelectorAll<HTMLButtonElement>('.rhythm-stamp-tab-button');
   const panels = document.querySelectorAll<HTMLElement>('.rhythm-stamp-tab-panel');
-  const targetButton = document.querySelector<HTMLButtonElement>(`[data-rhythm-stamp-tab="${tabId}"]`);
+  const targetButton = document.querySelector<HTMLButtonElement>(`[data-rhythm-stamp-tab="${tabId}"]:not([data-limited-hidden])`);
 
   if (!targetButton) {
     return;
@@ -27,7 +28,9 @@ function activateRhythmStampTab(tabId: string): void {
 }
 
 function applySixteenthSubSelection(targetSub: string): void {
-  const normalizedSub = targetSub === 'three' ? 'three' : 'four';
+  const preferredSub = targetSub === 'three' ? 'three' : 'four';
+  const canUsePreferred = isTabToolEnabled(preferredSub === 'three' ? 'threeSixteenths' : 'fourSixteenths');
+  const normalizedSub = canUsePreferred ? preferredSub : preferredSub === 'three' ? 'four' : 'three';
   const buttons = document.querySelectorAll<HTMLElement>('.sixteenth-sub-btn');
   const fourContainer = document.getElementById('sixteenth-stamps-four-toolbar-container');
   const threeContainer = document.getElementById('sixteenth-stamps-three-toolbar-container');
@@ -55,7 +58,7 @@ export function initToolSubtabState(options: ToolSubtabStateOptions = {}): () =>
     }
   }
 
-  const rhythmButtons = document.querySelectorAll<HTMLButtonElement>('.rhythm-stamp-tab-button');
+  const rhythmButtons = document.querySelectorAll<HTMLButtonElement>('.rhythm-stamp-tab-button:not([data-limited-hidden])');
   rhythmButtons.forEach(button => {
     const handler = () => {
       const targetTab = button.dataset['rhythmStampTab'];
@@ -64,15 +67,18 @@ export function initToolSubtabState(options: ToolSubtabStateOptions = {}): () =>
       }
 
       activateRhythmStampTab(targetTab);
-      saveSelectedRhythmStampTab(targetTab);
+      if (!limitedAppOptions) { saveSelectedRhythmStampTab(targetTab); }
     };
 
     button.addEventListener('click', handler);
     cleanupFns.push(() => button.removeEventListener('click', handler));
   });
-  activateRhythmStampTab(getSavedRhythmStampTab());
+  const savedRhythmTab = getSavedRhythmStampTab();
+  const availableRhythmTab = Array.from(rhythmButtons).find(button => button.dataset['rhythmStampTab'] === savedRhythmTab);
+  const initialRhythmTab = (availableRhythmTab ?? rhythmButtons[0])?.dataset['rhythmStampTab'];
+  if (initialRhythmTab) { activateRhythmStampTab(initialRhythmTab); }
 
-  const sixteenthSubButtons = document.querySelectorAll<HTMLElement>('.sixteenth-sub-btn');
+  const sixteenthSubButtons = document.querySelectorAll<HTMLElement>('.sixteenth-sub-btn:not([data-limited-hidden])');
   sixteenthSubButtons.forEach(button => {
     const handler = () => {
       const targetSub = button.dataset['sixteenthSub'];
@@ -81,7 +87,7 @@ export function initToolSubtabState(options: ToolSubtabStateOptions = {}): () =>
       }
 
       applySixteenthSubSelection(targetSub);
-      saveSelectedSixteenthSub(targetSub);
+      if (!limitedAppOptions) { saveSelectedSixteenthSub(targetSub); }
     };
 
     button.addEventListener('click', handler);

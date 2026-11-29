@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import type { SolfegeLine } from '../constants/ladukhin.js';
-import { calculateSolfegeAccuracy, solfegeCountdown } from './solfegePractice.js';
+import { calculateSolfegeAccuracy, createSolfegeWaitGate, solfegeCountdown } from './solfegePractice.js';
 import { solfegeJustMidi, solfegeMidi } from './solfegeNotation.js';
 import type { SolfegeTrailPoint } from './solfegeTrail.js';
 
@@ -26,6 +26,20 @@ describe('solfege countdown', () => {
   it('supports other beat counts and ignores invalid timeline positions', () => {
     expect([-3, -2, -1, 0].map(beat => solfegeCountdown(beat, 3))).toEqual([3, 2, 1, null]);
     expect(solfegeCountdown(NaN)).toBeNull();
+  });
+});
+
+describe('wait for my pitch', () => {
+  it('pauses at pitched onsets, traverses rests, and resumes without catching up to wall time', () => {
+    const gate = createSolfegeWaitGate(line, 55, 'just');
+    expect(gate.advance(-1, 55)).toEqual({ beat: -1, waiting: false });
+    expect(gate.advance(0, 67)).toEqual({ beat: 0, waiting: true });
+    expect(gate.advance(5)).toEqual({ beat: 0, waiting: true });
+    expect(gate.advance(6, 55)).toEqual({ beat: 0, waiting: false });
+    expect(gate.advance(7.5)).toEqual({ beat: 1.5, waiting: false });
+    expect(gate.advance(9, 55)).toEqual({ beat: 2, waiting: true });
+    expect(gate.advance(10, solfegeJustMidi(64, 55))).toEqual({ beat: 2, waiting: false });
+    expect(gate.advance(12)).toEqual({ beat: 3, waiting: false });
   });
 });
 

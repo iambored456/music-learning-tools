@@ -18,6 +18,35 @@ function placeNote(store: ReturnType<typeof createStore>, column: number) {
 }
 
 describe('score edits and autosave', () => {
+  it.each([
+    { pattern: [2, 2, 2, 2] as const, added: [2, 2, 2, 2, 2], boundaries: ['solid', 'dashed', 'dashed', 'dashed', 'solid'] },
+    { pattern: [2, 3] as const, added: [2, 3, 2, 3, 2], boundaries: ['solid', 'dashed', 'solid', 'dashed', 'solid'] },
+    { pattern: [3] as const, added: [3, 3, 3, 3, 3], boundaries: ['solid', 'solid', 'solid', 'solid', 'solid'] }
+  ])('repeats the final measure $pattern one beat per click', ({ pattern, added, boundaries }) => {
+    const initialStyles = Array<'dashed'>(pattern.length - 1).fill('dashed');
+    const store = createStore({ initialState: {
+      macrobeatGroupings: [...pattern],
+      macrobeatBoundaryStyles: [...initialStyles]
+    } });
+    for (const _ of added) store.increaseMacrobeatCount();
+    expect(store.state.macrobeatGroupings).toEqual([...pattern, ...added]);
+    expect(store.state.macrobeatBoundaryStyles).toEqual([...initialStyles, ...boundaries]);
+  });
+
+  it('resumes an unfinished repeat after undo and reload', () => {
+    const storage = memoryStorage();
+    const store = createStore({ storage, initialState: {
+      macrobeatGroupings: [2, 3],
+      macrobeatBoundaryStyles: ['dashed']
+    } });
+    store.increaseMacrobeatCount();
+    store.increaseMacrobeatCount();
+    store.undo();
+    const reopened = createStore({ storage });
+    reopened.increaseMacrobeatCount();
+    expect(reopened.state.macrobeatGroupings).toEqual([2, 3, 2, 3]);
+    expect(reopened.state.macrobeatBoundaryStyles).toEqual(['dashed', 'solid', 'dashed']);
+  });
   it('reopens a score and persists undo and redo of the first new edit', () => {
     const storage = memoryStorage();
     const open = () => createStore({ storage });

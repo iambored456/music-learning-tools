@@ -81,6 +81,18 @@ describe('solfege row audio', () => {
     expect(mocks.cues).toHaveBeenCalledTimes(0);
   });
 
+  it('schedules the count-in but leaves gated bar clicks to the playhead', async () => {
+    const audio = new SolfegeAudio();
+    await audio.init();
+    audio.schedule(ladukhinLines[0]!, 60, 90, 3, false, true, 'equal', true);
+    expect(mocks.cues).toHaveBeenCalledTimes(3);
+    expect(mocks.hits).not.toHaveBeenCalled();
+    expect(mocks.notes).not.toHaveBeenCalled();
+    audio.playBarClick();
+    expect(mocks.hits).toHaveBeenCalledExactlyOnceWith(10);
+    audio.dispose();
+  });
+
   it('uses the selected temperament for exercise feedback', async () => {
     const audio = new SolfegeAudio();
     await audio.init();

@@ -155,12 +155,13 @@
   top: 0;
   bottom: 0;
   display: flex;
+  container-type: inline-size;
   align-items: center;
   justify-content: center;
   text-align: center;
   border: none;
   background-color: transparent;
-  color: var(--c-text);
+  color: var(--text-color-secondary);
   font-family: var(--typography-notation-label-font-family);
   font-size: clamp(var(--font-size-500), 3.2cqi, var(--font-size-700));
   font-weight: var(--typography-notation-label-font-weight);
@@ -175,6 +176,7 @@
   position: absolute;
   left: 50%;
   top: 50%;
+  font-size: clamp(0.68em, 36cqi, 0.8em);
   transform: translate(-50%, -50%);
   pointer-events: none;
 }
@@ -193,7 +195,6 @@
   );
   background-repeat: no-repeat;
   background-size: 100% 100%;
-  color: var(--c-text);
   outline: none;
 }
 

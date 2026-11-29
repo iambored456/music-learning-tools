@@ -1,9 +1,10 @@
 import { describe, expect, it } from 'vitest';
-import { ALL_LESSONS, FABER_NO_1 } from '@mlt/lesson-templates';
+import { ALL_BICINIA, ALL_LESSONS, AMAZING_GRACE, FABER_NO_1, FABER_NO_2, validateTemplate } from '@mlt/lesson-templates';
 import { calculateExerciseDurationMs, convertExerciseVoicesToTargetNotes } from './exerciseVoiceConverter.js';
-import { FABER_PRACTICE, createVoicePracticeNotation } from './faberPractice.js';
+import { AMAZING_GRACE_PRACTICE, BICINIA_PRACTICE, FABER_PRACTICE, createVoicePracticeNotation } from './faberPractice.js';
 import { generateRowDataForMidiRange } from '@mlt/pitch-data';
 import { calculateSolfegeAccuracy } from './solfegePractice.js';
+import { solfegeDoMidi, solfegeMidi } from './solfegeNotation.js';
 
 describe('Faber No. 1 bicinium', () => {
   const { config } = FABER_NO_1;
@@ -74,5 +75,79 @@ describe('Faber No. 1 bicinium', () => {
     const trail = Array.from({ length: 20 }, (_, index) => ({ beat: 4 + index * 0.1, midi: 60, move: index === 0 }));
     expect(calculateSolfegeAccuracy(second!.line, trail, 60, 60, undefined, 6)).toBe(100);
     expect(calculateSolfegeAccuracy(first!.line, trail, 60, 60, undefined, 6)).toBe(0);
+  });
+});
+
+describe('Faber No. 2 bicinium', () => {
+  it('registers and maps both voices with the delayed entrance and cross-bar ties', () => {
+    expect(validateTemplate(FABER_NO_2).valid).toBe(true);
+    expect(ALL_BICINIA.map(template => template.id)).toEqual(BICINIA_PRACTICE.map(exercise => exercise.id));
+    const practice = BICINIA_PRACTICE.find(exercise => exercise.id === FABER_NO_2.id)!;
+    const [lower, upper] = practice.voices.map(voice => voice.line);
+    expect(lower!.notes).toHaveLength(73);
+    expect(upper!.notes).toHaveLength(72);
+    expect(lower!.notes[0]).toMatchObject({ beat: 0, durationBeats: 2, midi: 55 });
+    expect(upper!.notes[0]).toMatchObject({ beat: 2, durationBeats: 2, midi: 60 });
+    expect(upper!.notes.filter(note => [31, 35, 39].includes(note.beat))).toEqual([
+      { beat: 31, durationBeats: 1.5, midi: 69, lyric: undefined },
+      { beat: 35, durationBeats: 1.5, midi: 67, lyric: undefined },
+      { beat: 39, durationBeats: 1.5, midi: 65, lyric: undefined },
+    ]);
+    for (const line of [lower!, upper!]) {
+      expect(line.barlines).toEqual(Array.from({ length: 22 }, (_, index) => index * 4));
+      expect(line.durationBeats).toBe(88);
+      expect(line.notes.at(-1)).toMatchObject({ beat: 84, durationBeats: 4 });
+      line.notes.slice(1).forEach((note, index) => {
+        const previous = line.notes[index]!;
+        expect(note.beat).toBeGreaterThanOrEqual(previous.beat + previous.durationBeats);
+      });
+    }
+    expect([lower!.notes.at(-1)?.midi, upper!.notes.at(-1)?.midi]).toEqual([55, 67]);
+  });
+
+  it('anchors the lowest C to Speaking Pitch with the score tonic F as degree 1', () => {
+    const practice = BICINIA_PRACTICE.find(exercise => exercise.id === FABER_NO_2.id)!;
+    const gamut = generateRowDataForMidiRange(0, 127);
+    const doMidi = solfegeDoMidi(60, practice.sourceSpeakingMidi, 'equal');
+    const notation = createVoicePracticeNotation(practice.voices, doMidi, gamut);
+    expect(doMidi).toBe(65);
+    expect(gamut[notation.placedNotes[0]!.row]!.midi).toBe(60);
+    expect(notation.getScaleDegreeLabel(notation.placedNotes[0]!).label).toBe('5');
+    const tonic = notation.placedNotes.find(note => gamut[note.row]!.midi === doMidi)!;
+    expect(notation.getScaleDegreeLabel(tonic).label).toBe('1');
+    const tunedDo = solfegeDoMidi(60, practice.sourceSpeakingMidi, 'just');
+    expect(solfegeMidi(practice.voices[0]!.line.notes[0]!.midi!, tunedDo, 'just')).toBeCloseTo(60);
+  });
+});
+
+describe('Amazing Grace melody practice', () => {
+  it('keeps the pickup, score timing, lyrics, and degree 5 at Speaking Pitch', () => {
+    const { voices, tempo, countInBeats, sourceSpeakingMidi, waitForInput } = AMAZING_GRACE_PRACTICE;
+    const { line } = voices[0]!;
+    expect(voices).toHaveLength(1);
+    expect({ tempo, countInBeats, waitForInput }).toEqual({ tempo: 90, countInBeats: 3, waitForInput: true });
+    expect(line.meter).toBe('3/4');
+    expect(line.barlines).toEqual([0, 1, 4, 7, 10, 13, 16, 19, 22, 25, 28, 31, 34, 37, 40, 43, 46]);
+    expect(line.durationBeats).toBe(48);
+    const source = AMAZING_GRACE.config.voices[0]!.notes;
+    expect(line.notes).toHaveLength(source.length);
+    line.notes.forEach((note, index) => {
+      expect(note).toEqual({
+        beat: source[index]!.startMicrobeatCol / 4,
+        durationBeats: (source[index]!.endMicrobeatCol + 1 - source[index]!.startMicrobeatCol) / 4,
+        midi: source[index]!.midiPitch - 5,
+        lyric: source[index]!.lyric,
+      });
+    });
+    const gamut = generateRowDataForMidiRange(0, 127);
+    const doMidi = solfegeDoMidi(60, sourceSpeakingMidi, 'equal');
+    expect(doMidi).toBe(65);
+    expect(solfegeMidi(line.notes[0]!.midi!, solfegeDoMidi(60, sourceSpeakingMidi, 'just'), 'just')).toBeCloseTo(60);
+    const degrees = createVoicePracticeNotation(voices, doMidi, gamut);
+    const lyrics = createVoicePracticeNotation(voices, doMidi, gamut, true);
+    expect(degrees.getScaleDegreeLabel(degrees.placedNotes[0]!).label).toBe('5');
+    expect(degrees.getScaleDegreeLabel(degrees.placedNotes[1]!).label).toBe('1');
+    expect(lyrics.getScaleDegreeLabel(lyrics.placedNotes[0]!).label).toBe('A');
+    expect(lyrics.getScaleDegreeLabel(lyrics.placedNotes[3]!).label).toBeNull();
   });
 });

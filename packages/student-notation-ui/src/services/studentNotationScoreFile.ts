@@ -586,6 +586,7 @@ export function applyImportedStudentNotationData(
   store.state.pitchRange = { ...data.pitchRange };
   store.state.macrobeatGroupings = [...data.macrobeatGroupings];
   store.state.macrobeatBoundaryStyles = [...data.macrobeatBoundaryStyles];
+  store.state.appendedMeasureStart = undefined;
   store.state.hasAnacrusis = data.hasAnacrusis;
   store.state.baseMicrobeatPx = data.baseMicrobeatPx;
   store.state.tempoModulationMarkers = cloneJson(data.tempoModulationMarkers);

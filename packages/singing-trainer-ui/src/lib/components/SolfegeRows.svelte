@@ -4,10 +4,11 @@
   import { pitchState } from '@mlt/singing-trainer-core/stores/pitchState.svelte.js';
   import { appState } from '@mlt/singing-trainer-core/stores/appState.svelte.js';
   import { startDetection } from '@mlt/singing-trainer-core/services/pitchDetection.js';
-  import { toSolfegeTrailPoint, type SolfegeTrailPoint } from '@mlt/singing-trainer-core/services/solfegeTrail.js';
+  import { toSolfegeTrailPoint, toSolfegeTrailPointAtBeat, type SolfegeTrailPoint } from '@mlt/singing-trainer-core/services/solfegeTrail.js';
   import { preferencesStore } from '@mlt/singing-trainer-core/stores/preferencesStore.svelte.js';
   import { SolfegeAudio } from '@mlt/singing-trainer-core/services/solfegeAudio.js';
-  import { calculateSolfegeAccuracy, solfegeCountdown, SOLFEGE_COUNT_IN_BEATS } from '@mlt/singing-trainer-core/services/solfegePractice.js';
+  import { solfegeDoMidi, SOLFEGE_SOURCE_TONIC } from '@mlt/singing-trainer-core/services/solfegeNotation.js';
+  import { calculateSolfegeAccuracy, createSolfegeWaitGate, solfegeCountdown, SOLFEGE_COUNT_IN_BEATS } from '@mlt/singing-trainer-core/services/solfegePractice.js';
   import SolfegeRowGrid from './SolfegeRowGrid.svelte';
   import type { VoicePracticeExercise } from '@mlt/singing-trainer-core/services/faberPractice.js';
   import type { SolfegeExercise } from '../solfegeExercises.js';
@@ -15,16 +16,20 @@
   let {
     exercise,
     shortcutHighlightMidis = [],
-    onclose,
   }: {
     exercise: SolfegeExercise | VoicePracticeExercise;
     shortcutHighlightMidis?: readonly number[];
-    onclose: () => void;
   } = $props();
   const group = $derived(exercise.start);
-  let selected = $state(1);
+  let selected = $state(untrack(() => exercise.start));
   let tempo = $state(80);
   const voices = $derived('voices' in exercise ? exercise.voices : []);
+  const countInBeats = $derived('countInBeats' in exercise ? exercise.countInBeats : SOLFEGE_COUNT_IN_BEATS);
+  const hasLyrics = $derived(voices.some(voice => voice.line.notes.some(note => note.lyric)));
+  const canWaitForPitch = $derived('waitForInput' in exercise && exercise.waitForInput !== undefined);
+  let waitForPitch = $state(false);
+  let waitingForPitch = $state(false);
+  let showLyrics = $state(false);
   let recordVoiceIndex = $state(0);
   let heardVoiceIds = $state<string[]>([]);
   let visibleVoiceIds = $state<string[]>([]);
@@ -41,7 +46,12 @@
   let generation = 0;
   let lastSampleTime = -Infinity;
   let lastPitchContext = `${Math.round(preferencesStore.speakingPitchMidi ?? 60)}:${appState.state.pitchTuningMode}`;
-  const rows = $derived(voices.length ? [voices[0]!.line] : ladukhinLines.filter(row => row.number >= group && row.number < group + 12));
+  const ladukhinRows = $derived(ladukhinLines.filter(row => row.number >= group && row.number < group + 12));
+  const levelCardRows = $derived.by(() => {
+    const topCount = Math.floor(ladukhinRows.length / 2);
+    return [ladukhinRows.slice(0, topCount), ladukhinRows.slice(topCount)].filter(row => row.length > 0);
+  });
+  const visibleRows = $derived(voices.length ? [voices[0]!.line] : ladukhinRows.filter(row => row.number === selected));
   const current = $derived(voices.length ? voices[recordVoiceIndex]!.line : ladukhinLines.find(row => row.number === selected)!);
   const targetName = $derived(voices.length ? voices[recordVoiceIndex]!.name : `exercise ${selected}`);
 
@@ -65,7 +75,10 @@
   }
   const speakingMidi = $derived(Math.round(preferencesStore.speakingPitchMidi ?? 60));
   const tuning = $derived(appState.state.pitchTuningMode);
-  const countdown = $derived(running && !playback ? solfegeCountdown(beat) : null);
+  const sourceSpeakingMidi = $derived('sourceSpeakingMidi' in exercise ? exercise.sourceSpeakingMidi : SOLFEGE_SOURCE_TONIC);
+  const gridDoMidi = $derived(solfegeDoMidi(speakingMidi, sourceSpeakingMidi, 'equal'));
+  const tunedDoMidi = $derived(solfegeDoMidi(speakingMidi, sourceSpeakingMidi, tuning));
+  const countdown = $derived(running && !playback ? solfegeCountdown(beat, countInBeats) : null);
   const livePitch = $derived(appState.state.isDetecting ? pitchState.state.currentPitch : null);
 
   function stop() {
@@ -75,12 +88,14 @@
     cancelAnimationFrame(frame);
     running = false;
     starting = false;
+    waitingForPitch = false;
   }
 
   function selectRow(number: number) {
     stop();
     selected = number;
     beat = 0;
+    playback = false;
     error = '';
   }
 
@@ -89,6 +104,8 @@
     untrack(() => {
       selectRow(opened.start);
       tempo = 'tempo' in opened ? opened.tempo : 80;
+      waitForPitch = 'waitForInput' in opened && opened.waitForInput === true;
+      showLyrics = hasLyrics;
       heardVoiceIds = 'voices' in opened ? opened.voices.map(voice => voice.id) : [];
       visibleVoiceIds = 'voices' in opened ? opened.voices.map(voice => voice.id) : [];
     });
@@ -139,11 +156,15 @@
       const rowNumber = takeKey;
       const bpm = tempo;
       const recordedLine = current;
-      const recordedTonic = speakingMidi;
+      const recordedDoMidi = tunedDoMidi;
       const recordedTuning = tuning;
-      const countIn = melody ? 0 : SOLFEGE_COUNT_IN_BEATS;
-      if (voices.length) player.scheduleVoices(voices, recordedTonic, bpm, countIn, heardVoiceIds, recordedTuning);
-      else player.schedule(current, recordedTonic, bpm, countIn, melody, true, recordedTuning);
+      const countIn = melody ? 0 : countInBeats;
+      const waitGate = !melody && canWaitForPitch && waitForPitch
+        ? createSolfegeWaitGate(recordedLine, recordedDoMidi, recordedTuning)
+        : null;
+      let nextBar = 0;
+      if (voices.length > 1) player.scheduleVoices(voices, recordedDoMidi, bpm, countIn, heardVoiceIds, recordedTuning);
+      else player.schedule(recordedLine, recordedDoMidi, bpm, countIn, melody, true, recordedTuning, !!waitGate);
       const started = performance.now() - player.elapsedSeconds * 1000;
       running = true;
       beat = -countIn;
@@ -154,21 +175,32 @@
           error = 'Microphone stopped. Start singing again to retry this exercise.';
           return;
         }
-        beat = Math.min(duration, player.elapsedSeconds * bpm / 60 - countIn);
+        const clockBeat = player.elapsedSeconds * bpm / 60 - countIn;
         const history = pitchState.state.history;
         const sample = history[history.length - 1];
-        if (!melody && beat >= 0 && sample && sample.time > lastSampleTime && now - sample.time < 150) {
-          const point = toSolfegeTrailPoint(sample, started, bpm, countIn, duration, previousVoicedTime);
-          if (point) {
-            const points = trails[rowNumber] ?? [];
-            points.push(point);
-            previousVoicedTime = sample.time;
-          }
+        let point: SolfegeTrailPoint | null = null;
+        if (!melody && clockBeat >= 0 && sample && sample.time > lastSampleTime && now - sample.time < 150) {
+          point = waitGate
+            ? toSolfegeTrailPointAtBeat(sample, Math.max(0, beat), duration, previousVoicedTime)
+            : toSolfegeTrailPoint(sample, started, bpm, countIn, duration, previousVoicedTime);
+          if (waitGate && sample.time < started + countIn * 60_000 / bpm) point = null;
           lastSampleTime = sample.time;
+        }
+        const gateStep = waitGate?.advance(clockBeat, point?.midi);
+        beat = gateStep?.beat ?? Math.min(duration, clockBeat);
+        waitingForPitch = gateStep?.waiting ?? false;
+        if (point && !waitingForPitch) {
+          const points = trails[rowNumber] ?? [];
+          points.push(gateStep ? { ...point, beat } : point);
+          previousVoicedTime = lastSampleTime;
+        }
+        if (gateStep && !gateStep.waiting && (recordedLine.barlines[nextBar] ?? Infinity) <= beat) {
+          player.playBarClick();
+          nextBar++;
         }
         // Update live feedback at 10 Hz and always calculate the final score.
         if (!melody && beat >= 0 && (now - lastAccuracyUpdateTime >= 100 || beat >= duration)) {
-          const score = calculateSolfegeAccuracy(recordedLine, trails[rowNumber] ?? [], recordedTonic, bpm, undefined, beat, recordedTuning);
+          const score = calculateSolfegeAccuracy(recordedLine, trails[rowNumber] ?? [], recordedDoMidi, bpm, undefined, beat, recordedTuning);
           if (accuracy[rowNumber] !== score) accuracy = { ...accuracy, [rowNumber]: score };
           lastAccuracyUpdateTime = now;
         }
@@ -223,13 +255,40 @@
 
 <div class="solfege-workspace">
   <header>
-    <button onclick={onclose}>Close</button>
-    <h2>{exercise.name}</h2>
+    <h2>{'voices' in exercise ? exercise.name : `Ladukhin ${exercise.name}`}</h2>
     <div class="header-controls">
       <label>Tempo <input type="number" min="30" max="180" value={tempo} disabled={running || starting} onchange={(event) => { tempo = Math.max(30, Math.min(180, Number(event.currentTarget.value) || 80)); }} /> BPM</label>
+      {#if hasLyrics}
+        <button type="button" class="label-mode-button"
+          aria-label={showLyrics ? 'Lyrics shown. Switch to Degrees' : 'Degrees shown. Switch to Lyrics'}
+          title={showLyrics ? 'Switch to Degrees' : 'Switch to Lyrics'}
+          onclick={() => { showLyrics = !showLyrics; }}>
+          {showLyrics ? 'Lyrics' : 'Degrees'}
+        </button>
+      {/if}
+      {#if canWaitForPitch}
+        <label><input type="checkbox" role="switch" bind:checked={waitForPitch} disabled={running || starting} /> Wait for my pitch</label>
+      {/if}
     </div>
   </header>
-  {#if voices.length}
+  {#if !voices.length}
+    <div class="level-cards" role="group" aria-label="Ladukhin exercises">
+      <div class="level-card-rows">
+        {#each levelCardRows as cardRow}
+          <div class="level-card-row">
+            {#each cardRow as row (row.number)}
+              {@const score = completed[row.number] ? accuracy[row.number] : undefined}
+              <button class="level-card" type="button" aria-pressed={selected === row.number}
+                aria-label={`Exercise ${row.number}, ${score === undefined ? 'unscored' : `${score}% accuracy`}`}
+                onclick={() => { if (selected !== row.number) selectRow(row.number); }}>
+                #{row.number} - {score === undefined ? '—' : `${score}%`}
+              </button>
+            {/each}
+          </div>
+        {/each}
+      </div>
+    </div>
+  {:else if voices.length > 1}
     <div class="voice-controls" role="group" aria-label="Voice controls">
       <div class="voice-control-row" role="group" aria-label="Hear voices">
         <strong>Hear:</strong>
@@ -266,17 +325,18 @@
   {/if}
   {#if error}<p class="error" role="alert">{error}</p>{/if}
   <div class="rows">
-    {#each rows as row (row.number)}
+    {#each visibleRows as row (row.number)}
       <section class:active={selected === row.number} aria-label={voices.length ? exercise.name : `Exercise ${row.number}`}>
         <div class="row-heading">
           <div class="row-identity">
-            {#if voices.length}<strong>{exercise.name} · {targetName}</strong>{:else}
-            <button aria-label={`Exercise ${row.number}`} aria-pressed={selected === row.number} onclick={() => selectRow(row.number)}>#{row.number}</button>
-            {/if}
+            <strong>{voices.length > 1 ? `${exercise.name} · ${targetName}` : voices.length ? targetName : `#${row.number}`}</strong>
             <span class="accuracy" role="status" aria-label={voices.length ? `${targetName} accuracy` : `Exercise ${row.number} accuracy`}
               aria-live={selected === row.number && running && !playback ? 'off' : 'polite'}>
               {accuracy[resultKey(row.number)] ?? 0}%
             </span>
+            {#if canWaitForPitch}
+              <span role="status">{waitingForPitch ? 'Waiting for your pitch' : ''}</span>
+            {/if}
           </div>
           <button class="record-button row-action-button" class:with-label={voices.length > 0} class:recording={selected === row.number && !playback && (running || starting)}
             aria-label={selected === row.number && !playback && (running || starting) ? `Stop recording ${voices.length ? targetName : `exercise ${row.number}`}` : `Record ${voices.length ? targetName : `exercise ${row.number}`}`}
@@ -286,7 +346,7 @@
             {#if voices.length}<span class="action-label">{!playback && (running || starting) ? 'Stop' : 'Record'}</span>{/if}
           </button>
           <button class="row-action-button" aria-label={selected === row.number && playback && (running || starting) ? `Stop playback ${voices.length ? exercise.name : `exercise ${row.number}`}` : `Play ${voices.length ? exercise.name : `exercise ${row.number}`}`}
-            title={voices.length ? 'Play the enabled voices' : 'Play exercise with triangle wave'} aria-pressed={selected === row.number && playback && (running || starting)} onclick={() => playRow(row.number)}>
+            title={voices.length > 1 ? 'Play the enabled voices' : 'Play melody'} aria-pressed={selected === row.number && playback && (running || starting)} onclick={() => playRow(row.number)}>
             <svg width="20" height="20" viewBox="0 0 24 24" fill="currentColor" aria-hidden="true">
               {#if selected === row.number && playback && (running || starting)}
                 <rect x="5" y="5" width="14" height="14" rx="1" />
@@ -304,12 +364,12 @@
             </svg>
           </button>
         </div>
-          <SolfegeRowGrid referencePlaying={selected === row.number && playback && running} line={voices.length ? current : row} scoreVoices={voices} referenceVoiceIds={heardVoiceIds} {visibleVoiceIds} {speakingMidi} {tuning}
-            {shortcutHighlightMidis} {tempo}
+          <SolfegeRowGrid referencePlaying={selected === row.number && playback && running} line={voices.length ? current : row} scoreVoices={voices} referenceVoiceIds={heardVoiceIds} {visibleVoiceIds} {speakingMidi} {gridDoMidi} {tunedDoMidi} {tuning}
+            {shortcutHighlightMidis} {tempo} {showLyrics}
             trail={trails[resultKey(row.number)] ?? []} cursorBeat={selected === row.number ? beat : null}
             active={selected === row.number && (running || starting)}
             auditionEnabled={!running && !starting}
-            referenceSounding={selected === row.number && running && (playback || voices.length > 0)}
+            referenceSounding={selected === row.number && running && (playback || voices.length > 1)}
             recordingComplete={!!completed[resultKey(row.number)]}
             listening={selected === row.number && !playback && (running || beat === 0) && appState.state.isDetecting}
             livePitch={selected === row.number && !playback && (running || beat === 0) ? livePitch : null}
@@ -324,17 +384,22 @@
   header, .header-controls, .row-heading { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
   header { flex-shrink: 0; }
   .header-controls { border-left: 1px solid var(--color-border-strong); padding-left: 12px; font-size: .85rem; }
+  .label-mode-button { min-width: 5.5rem; }
   .error { margin: 0; font-size: .85rem; }
   h2 { margin: 0; font-size: 1.2rem; }
   button, input { color: var(--color-text); background: var(--color-panel); border: 1px solid var(--color-border); border-radius: 6px; padding: 7px 10px; font: inherit; }
   button { cursor: pointer; } button:disabled { opacity: .5; cursor: default; }
   button[aria-pressed='true'] { border-color: var(--color-primary); background: var(--color-bg-light); }
+  .level-cards { flex-shrink: 0; overflow-x: auto; padding: 2px 2px 6px; }
+  .level-card-rows { display: flex; flex-direction: column; gap: 6px; width: max-content; min-width: 100%; }
+  .level-card-row { display: flex; justify-content: center; gap: 6px; }
+  .level-card { flex: 0 0 auto; min-height: 36px; font-size: .85rem; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
+  .level-card[aria-pressed='true'] { box-shadow: inset 0 -2px var(--color-primary); }
   .rows { flex: 1; min-height: 0; overflow: auto; overflow-anchor: none; }
   section { border: 2px solid var(--color-border); border-radius: 10px; padding: 8px; margin-bottom: 10px; background: var(--color-panel); }
   section.active { border-color: #c5ceda; }
   .row-heading { font-size: .8rem; margin-bottom: 5px; }
   .row-identity { display: flex; align-items: center; gap: 8px; }
-  .row-identity > button { flex-shrink: 0; }
   .accuracy { box-sizing: content-box; flex: 0 0 5ch; width: 5ch; text-align: center; padding: 4px 8px; border: 1px solid var(--color-border); border-radius: 999px; background: var(--color-bg-light); font-weight: 700; font-variant-numeric: tabular-nums; }
   .row-action-button { display: inline-flex; align-items: center; justify-content: center; width: 36px; height: 36px; padding: 5px; }
   .record-button span:not(.action-label) { width: 16px; height: 16px; border-radius: 50%; background: #dc3545; }

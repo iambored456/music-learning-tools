@@ -23,6 +23,7 @@
   const captureDurationMs = $derived(overdubState.captureDurationMs);
   const pendingTake = $derived(machine.pendingTake);
   const overdubIsActive = $derived(overdubExerciseState.state.isActive);
+  const lockedSquareGrid = $derived(overdubExerciseState.usesLockedSquareGrid);
   const overdubExerciseName = $derived(overdubExerciseState.state.template?.name ?? '');
   const overdubExerciseId = $derived(overdubExerciseState.state.exerciseId);
   const exerciseTonality = $derived(overdubIsActive
@@ -379,11 +380,6 @@
     appState.setUseDegrees(useDegrees);
   }
 
-  function handleOverdubReset() {
-    overdubExerciseState.reset();
-    void overdubState.stopCompositePlayback();
-  }
-
   function handleVoiceSelect(voiceId: string) {
     const nextVoiceId = overdubActiveVoiceId === voiceId ? null : voiceId;
     overdubExerciseState.setActiveVoice(nextVoiceId);
@@ -652,12 +648,9 @@
 
 <div class="overdub-panel" class:overdub-panel--compact={compact}>
   <header class="overdub-header">
-    {#if overdubIsActive}
-      <button class="close-exercise-btn" onclick={handleOverdubReset}>Close</button>
-    {/if}
     <h2 class="title">{overdubIsActive && overdubExerciseName ? overdubExerciseName : 'Overdub Builder'}</h2>
     {#if exerciseTonality}
-      <span class="tonic-reference" aria-live="polite">Tonic (1): {exerciseTonality.tonic} · red line</span>
+      <span class="tonic-reference" aria-live="polite">Tonic (1): {exerciseTonality.tonic}</span>
     {/if}
   </header>
   {#if warning}
@@ -911,50 +904,52 @@
         <div class="controls-column controls-column--timeline">
           <div class="field timeline-field">
             <span>Timeline View</span>
-            <div class="timeline-zoom-row" class:timeline-zoom-row--exercise={overdubIsActive} role="group" aria-label="Timeline zoom controls">
-              <button
-                type="button"
-                class="timeline-btn"
-                onclick={handleTimelineZoomOut}
-                disabled={!timelineViewportControlsEnabled}
-              >
-                -
-              </button>
-              <input
-                class="timeline-zoom-slider"
-                type="range"
-                min={TIMELINE_MIN_ZOOM}
-                max={TIMELINE_MAX_ZOOM}
-                step="0.05"
-                value={timelineZoomRatio}
-                oninput={handleTimelineZoomInput}
-                disabled={!timelineViewportControlsEnabled}
-                aria-label="Timeline zoom"
-              />
-              <button
-                type="button"
-                class="timeline-btn"
-                onclick={handleTimelineZoomIn}
-                disabled={!timelineViewportControlsEnabled}
-              >
-                +
-              </button>
-              <button
-                type="button"
-                class="timeline-btn timeline-btn--fit"
-                onclick={handleTimelineFit}
-                disabled={!timelineViewportControlsEnabled}
-              >
-                Full
-              </button>
-              {#if overdubIsActive}
-                <button type="button" class="timeline-btn" class:timeline-btn--active={highwayState.state.squareGridEnabled}
-                  aria-label="Student Notation 1:1 grid" aria-pressed={highwayState.state.squareGridEnabled}
-                  title="Match quarter-note width to note height"
+            {#if !lockedSquareGrid}
+              <div class="timeline-zoom-row" class:timeline-zoom-row--exercise={overdubIsActive} role="group" aria-label="Timeline zoom controls">
+                <button
+                  type="button"
+                  class="timeline-btn"
+                  onclick={handleTimelineZoomOut}
                   disabled={!timelineViewportControlsEnabled}
-                  onclick={() => highwayState.setSquareGridEnabled(true)}>1:1</button>
-              {/if}
-            </div>
+                >
+                  -
+                </button>
+                <input
+                  class="timeline-zoom-slider"
+                  type="range"
+                  min={TIMELINE_MIN_ZOOM}
+                  max={TIMELINE_MAX_ZOOM}
+                  step="0.05"
+                  value={timelineZoomRatio}
+                  oninput={handleTimelineZoomInput}
+                  disabled={!timelineViewportControlsEnabled}
+                  aria-label="Timeline zoom"
+                />
+                <button
+                  type="button"
+                  class="timeline-btn"
+                  onclick={handleTimelineZoomIn}
+                  disabled={!timelineViewportControlsEnabled}
+                >
+                  +
+                </button>
+                <button
+                  type="button"
+                  class="timeline-btn timeline-btn--fit"
+                  onclick={handleTimelineFit}
+                  disabled={!timelineViewportControlsEnabled}
+                >
+                  Full
+                </button>
+                {#if overdubIsActive}
+                  <button type="button" class="timeline-btn" class:timeline-btn--active={highwayState.state.squareGridEnabled}
+                    aria-label="Student Notation 1:1 grid" aria-pressed={highwayState.state.squareGridEnabled}
+                    title="Match quarter-note width to note height"
+                    disabled={!timelineViewportControlsEnabled}
+                    onclick={() => highwayState.setSquareGridEnabled(true)}>1:1</button>
+                {/if}
+              </div>
+            {/if}
             <div class="timeline-scroll-row">
               <input
                 class="timeline-scroll-slider"
@@ -967,9 +962,11 @@
                 disabled={!timelineViewportControlsEnabled || timelineMaxStartMs <= 0}
                 aria-label="Timeline scroll"
               />
-              <span class="timeline-zoom-readout">
-                {Math.round(timelineZoomRatio * 100)}%
-              </span>
+              {#if !lockedSquareGrid}
+                <span class="timeline-zoom-readout">
+                  {Math.round(timelineZoomRatio * 100)}%
+                </span>
+              {/if}
             </div>
           </div>
         </div>
@@ -1046,16 +1043,6 @@
     font-weight: 700;
     color: var(--color-text);
     font-size: 1.2rem;
-  }
-
-  .close-exercise-btn {
-    padding: 7px 10px;
-    border: 1px solid var(--color-border);
-    border-radius: 6px;
-    background: var(--color-panel);
-    color: var(--color-text);
-    font: inherit;
-    cursor: pointer;
   }
 
   .tonic-reference {

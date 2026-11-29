@@ -19,7 +19,7 @@ import {
   NOTE_APPEARANCE, createNotationNoteGeometry, createTargetNoteGeometry, createNotationTargetGeometry, createNotePath,
   drawNoteGlyph, drawNoteEnvelopeFill, getNoteTailYOffset, hasVisibleNoteTail,
   noteColorWithAlpha as colorToRgbaString, getNoteLabelCategory, getNoteLabelFontSize,
-  resolveNoteLabelLayout,
+  resolveNoteLabelLayout, traceNoteShape, type NoteGeometry,
 } from '../../notePrimitives.js';
 
 // ============================================================================
@@ -53,8 +53,8 @@ export interface NoteRenderContext {
   coords: CoordinateUtils;
   allNotes: PlacedNote[];
   getFillLevel?: (note: PlacedNote) => number;
-  /** Optional: Function to get scale degree label for a note */
-  getScaleDegreeLabel?: (note: PlacedNote) => { label: string | null; isAccidental: boolean };
+  /** Optional label and its notation style. */
+  getScaleDegreeLabel?: (note: PlacedNote) => { label: string | null; isAccidental: boolean; isLyric?: boolean };
 }
 
 // ============================================================================
@@ -100,37 +100,116 @@ function drawScaleDegreeText(
   }
 }
 
+function getLyricPlacement(cellHeight: number, geometry: NoteGeometry) {
+  const fontSize = cellHeight * 0.42;
+  if (fontSize < MIN_FONT_SIZE) return null;
+  return {
+    x: geometry.centerX - geometry.radiusX + geometry.strokeWidth / 2 + cellHeight * 0.07,
+    y: geometry.centerY + fontSize * 0.08,
+    font: `bold ${fontSize}px 'Atkinson Hyperlegible Next', sans-serif`,
+    fontSize,
+    highlightPadding: cellHeight * 0.05,
+  };
+}
+
+function getNotationNoteLayout({ config, coords }: NoteRenderContext, note: PlacedNote, rowIndex: number) {
+  const x = coords.getColumnX(note.startColumnIndex);
+  const y = coords.getRowY(rowIndex);
+  const columnWidth = note.shape === 'oval'
+    ? (config.columnWidths[note.startColumnIndex] ?? 1) * config.cellWidth
+    : coords.getColumnX(note.startColumnIndex + 1) - x;
+  const geometry = createNotationNoteGeometry(note, {
+    x, y, columnWidth, cellHeight: config.cellHeight,
+    endCapX: coords.getColumnX(note.endColumnIndex), longNoteStyle: config.longNoteStyle,
+  });
+  return geometry ? { geometry, x, y, columnWidth } : null;
+}
+
+/** Mask grid lines before painting any of the note glyphs. */
+export function drawLyricHighlight(ctx: CanvasRenderingContext2D, context: NoteRenderContext, note: PlacedNote, rowIndex: number): void {
+  if (context.config.degreeDisplayMode === 'off') return;
+  const lyric = context.getScaleDegreeLabel?.(note);
+  if (!lyric?.isLyric || !lyric.label) return;
+  const layout = getNotationNoteLayout(context, note, rowIndex);
+  if (!layout) return;
+  const placement = getLyricPlacement(context.config.cellHeight, layout.geometry);
+  if (!placement) return;
+
+  const { x, y, font, fontSize, highlightPadding } = placement;
+  const { geometry } = layout;
+  const highlightTop = y - fontSize / 2 - highlightPadding;
+  const highlightHeight = fontSize + 2 * highlightPadding;
+  ctx.save();
+  ctx.font = font;
+  const textWidth = ctx.measureText(lyric.label).width;
+  const textRight = x + textWidth;
+  const noteRight = geometry.centerX + geometry.radiusX;
+  ctx.beginPath();
+  traceNoteShape(ctx, geometry);
+  if (textRight > noteRight + geometry.strokeWidth / 2) {
+    // Start inside the right cap so the white backing is continuous across the outline.
+    const capCenter = geometry.kind === 'stadium' ? noteRight - geometry.radiusY : geometry.centerX;
+    ctx.rect(capCenter, highlightTop, textRight + highlightPadding - capCenter, highlightHeight);
+  }
+  ctx.clip();
+  ctx.fillStyle = '#fff';
+  ctx.beginPath();
+  ctx.roundRect(
+    x - highlightPadding, highlightTop,
+    textWidth + 2 * highlightPadding, highlightHeight, highlightPadding,
+  );
+  ctx.fill();
+  ctx.restore();
+}
+
+function drawNotationLabel(
+  ctx: CanvasRenderingContext2D,
+  context: NoteRenderContext,
+  note: PlacedNote,
+  shape: 'oval' | 'circle',
+  geometry: NoteGeometry,
+  centerX = geometry.centerX,
+): void {
+  const { config, getScaleDegreeLabel } = context;
+  if (config.degreeDisplayMode === 'off' || !getScaleDegreeLabel) return;
+  const { label, isLyric } = getScaleDegreeLabel(note);
+  if (!label) return;
+  if (!isLyric) {
+    const radius = geometry.kind === 'stadium' ? geometry.radiusY : geometry.radiusX;
+    drawScaleDegreeText(ctx, label, shape, centerX, geometry.centerY, radius);
+    return;
+  }
+
+  const placement = getLyricPlacement(config.cellHeight, geometry);
+  if (!placement) return;
+
+  ctx.save();
+  ctx.fillStyle = '#212529';
+  ctx.font = placement.font;
+  ctx.textAlign = 'left';
+  ctx.textBaseline = 'middle';
+  ctx.fillText(label, placement.x, placement.y);
+  ctx.restore();
+}
+
 /** Draw notation heads with the same primitives used by Student Notation. */
 export function drawSingleColumnOvalNote(
   ctx: CanvasRenderingContext2D, context: NoteRenderContext, note: PlacedNote, rowIndex: number,
 ): void {
-  const { config, coords, getScaleDegreeLabel } = context;
-  const geometry = createNotationNoteGeometry(note, {
-    x: coords.getColumnX(note.startColumnIndex), y: coords.getRowY(rowIndex),
-    columnWidth: (config.columnWidths[note.startColumnIndex] ?? 1) * config.cellWidth,
-    cellHeight: config.cellHeight, endCapX: coords.getColumnX(note.endColumnIndex),
-    longNoteStyle: config.longNoteStyle,
-  });
-  if (!geometry) return;
+  const layout = getNotationNoteLayout(context, note, rowIndex);
+  if (!layout) return;
+  const { geometry } = layout;
   drawNoteGlyph(ctx, geometry, { color: note.color, fillLevel: context.getFillLevel?.(note) });
-  if (config.degreeDisplayMode !== 'off' && getScaleDegreeLabel) {
-    const { label } = getScaleDegreeLabel(note);
-    if (label) drawScaleDegreeText(ctx, label, 'oval', geometry.centerX, geometry.centerY, geometry.radiusX);
-  }
+  drawNotationLabel(ctx, context, note, 'oval', geometry);
 }
 
 export function drawTwoColumnOvalNote(
   ctx: CanvasRenderingContext2D, context: NoteRenderContext, note: PlacedNote, rowIndex: number,
 ): void {
-  const { config, coords, allNotes, getScaleDegreeLabel } = context;
-  const x = coords.getColumnX(note.startColumnIndex);
-  const columnWidth = coords.getColumnX(note.startColumnIndex + 1) - x;
-  const y = coords.getRowY(rowIndex);
-  const geometry = createNotationNoteGeometry(note, {
-    x, y, columnWidth, cellHeight: config.cellHeight,
-    endCapX: coords.getColumnX(note.endColumnIndex), longNoteStyle: config.longNoteStyle,
-  });
-  if (!geometry) return;
+  const { config, coords, allNotes } = context;
+  const layout = getNotationNoteLayout(context, note, rowIndex);
+  if (!layout) return;
+  const { geometry, x, y, columnWidth } = layout;
   if (hasVisibleNoteTail(note) && config.longNoteStyle === 'style1') {
     const tailY = y + getNoteTailYOffset(note, allNotes, config.cellHeight);
     ctx.beginPath();
@@ -141,11 +220,7 @@ export function drawTwoColumnOvalNote(
     ctx.stroke();
   }
   drawNoteGlyph(ctx, geometry, { color: note.color, fillLevel: context.getFillLevel?.(note) });
-  if (config.degreeDisplayMode !== 'off' && getScaleDegreeLabel) {
-    const { label } = getScaleDegreeLabel(note);
-    const radius = geometry.kind === 'stadium' ? geometry.radiusY : geometry.radiusX;
-    if (label) drawScaleDegreeText(ctx, label, 'circle', x + columnWidth, y, radius);
-  }
+  drawNotationLabel(ctx, context, note, 'circle', geometry, x + columnWidth);
 }
 
 /**

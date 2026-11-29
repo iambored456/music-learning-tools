@@ -113,10 +113,70 @@
     color: var(--c-text) !important;
 }
 
-/* The speaker body occupies the left 55% of volume.svg; clipping the right side
-   removes both sound waves while preserving the same icon alignment and colour. */
-.volume-icon-muted {
+/* Shared speaker states for the main, channel, and drum volumes. */
+.volume-wave-button {
+    position: relative;
+    box-sizing: border-box;
+    aspect-ratio: 1;
+    padding: 0;
+    border: 1.5px solid currentColor;
+    border-radius: 50%;
+    background-color: var(--c-surface);
+}
+
+.volume-wave-button:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -4px;
+}
+
+.volume-wave-button > .volume-wave-icon {
+    width: 100%;
+    height: 100%;
+    object-fit: contain;
+    transform: scale(1.15);
+    pointer-events: none;
+}
+
+.volume-wave-button > span.volume-wave-icon {
+    background: currentColor;
+    mask-size: contain;
+    mask-repeat: no-repeat;
+    mask-position: center;
+}
+
+/* Clip between the shapes in volume.svg to keep the speaker aligned. */
+.volume-wave-button[data-volume-waves="0"] > .volume-wave-icon {
     clip-path: inset(0 45% 0 0);
+}
+
+.volume-wave-button[data-volume-waves="1"] > .volume-wave-icon {
+    clip-path: inset(0 28% 0 0);
+}
+
+.volume-wave-button[data-volume-waves="0"]::after {
+    content: '';
+    position: absolute;
+    inset-inline: 0;
+    top: 50%;
+    height: 1.5px;
+    background: currentColor;
+    box-shadow: 0 0 0 1px var(--c-surface);
+    transform: translateY(-50%) rotate(45deg);
+    pointer-events: none;
+}
+
+#volume-icon-button {
+    border: 0;
+    border-radius: 22%;
+}
+
+#volume-icon-button:not(:hover, :focus, :active, .active) {
+    background-color: transparent;
+}
+
+#volume-icon-button:focus-visible {
+    outline: 2px solid currentColor;
+    outline-offset: -4px;
 }
 
 /* --- Clear Button Override --- */
@@ -161,4 +221,7 @@
 .rhythm-stamp-tab-panel.active > .rhythm-controls-content-box {
     border-top-left-radius: 0 !important;
     border-top-right-radius: var(--border-radius-md) !important;
+}
+[data-limited-hidden] {
+  display: none !important;
 }

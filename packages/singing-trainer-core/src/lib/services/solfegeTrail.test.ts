@@ -20,9 +20,51 @@ describe('solfege microphone timing', () => {
 });
 
 describe('Ladukhin imported score', () => {
-  it('contains the three complete groups in score order', () => {
-    expect(ladukhinLines.map(row => row.number)).toEqual([1, 51, 101].flatMap(start => Array.from({ length: 12 }, (_, i) => start + i)));
-    expect(ladukhinLines.reduce((sum, row) => sum + row.notes.length, 0)).toBe(585);
+  it('contains the seven complete groups in score order', () => {
+    const groupStarts = [1, 51, 101, 151, 201, 251, 501];
+    expect(ladukhinLines.map(row => row.number)).toEqual(groupStarts.flatMap(start => Array.from({ length: 12 }, (_, i) => start + i)));
+    expect(ladukhinLines.reduce((sum, row) => sum + row.notes.length, 0)).toBe(1505);
+  });
+  it('uses the printed meters and measure lengths in exercises 151–162', () => {
+    for (const row of ladukhinLines.filter(line => line.number >= 151 && line.number <= 162)) {
+      const beatsPerBar = row.number < 161 ? 2 : 3;
+      expect(row.meter).toBe(`${beatsPerBar}/4`);
+      expect(row.barlines).toEqual(Array.from({ length: 8 }, (_, index) => index * beatsPerBar));
+      expect(row.durationBeats).toBe(row.number === 161 ? 23 : 8 * beatsPerBar);
+    }
+  });
+  it('uses eight 2/4 measures and reaches scale degree 6 in exercises 201–212', () => {
+    for (const row of ladukhinLines.filter(line => line.number >= 201 && line.number <= 212)) {
+      expect(row.meter).toBe('2/4');
+      expect(row.barlines).toEqual([0, 2, 4, 6, 8, 10, 12, 14]);
+      expect(row.durationBeats).toBe(16);
+      const pitches = row.notes.map(note => note.midi);
+      expect(pitches.every(midi => midi !== null && [60, 62, 64, 65, 67, 69].includes(midi))).toBe(true);
+      expect(pitches).toContain(69);
+    }
+  });
+  it('preserves the printed meters, upper tonic, and final rest in exercises 251–262', () => {
+    for (const row of ladukhinLines.filter(line => line.number >= 251 && line.number <= 262)) {
+      const beatsPerBar = row.number < 261 ? 2 : 3;
+      expect(row.meter).toBe(`${beatsPerBar}/4`);
+      expect(row.barlines).toEqual(Array.from({ length: 8 }, (_, index) => index * beatsPerBar));
+      expect(row.durationBeats).toBe(8 * beatsPerBar);
+      expect(row.notes.some(note => note.midi === 72)).toBe(true);
+      expect(row.notes.filter(note => note.midi === null)).toEqual(
+        row.number === 261 ? [{ beat: 23, durationBeats: 1, midi: null }] : [],
+      );
+    }
+  });
+  it('keeps the written A-minor pitches and measure lengths in exercises 501–512', () => {
+    const minorPitches = [57, 59, 60, 62, 64];
+    for (const row of ladukhinLines.filter(line => line.number >= 501 && line.number <= 512)) {
+      const beatsPerBar = row.number < 510 ? 2 : 3;
+      expect(row.meter).toBe(`${beatsPerBar}/4`);
+      expect(row.barlines).toEqual(Array.from({ length: 8 }, (_, index) => index * beatsPerBar));
+      expect(row.durationBeats).toBe(8 * beatsPerBar);
+      expect(row.notes.every(note => note.midi !== null && minorPitches.includes(note.midi))).toBe(true);
+      expect(row.notes.at(-1)?.midi).toBe(57);
+    }
   });
   it('keeps contiguous note/rest timing and barlines inside each row', () => {
     for (const row of ladukhinLines) {

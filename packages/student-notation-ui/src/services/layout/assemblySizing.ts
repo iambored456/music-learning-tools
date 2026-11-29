@@ -27,6 +27,7 @@ export interface NotationAssemblySizing {
 export interface NotationAssemblyVisibility {
   includeButtonGrid?: boolean;
   includeDrumGrid?: boolean;
+  drumRowCount?: number;
 }
 
 export function getPitchViewportHeightForCellHeight(cellHeight: number, rowCount: number): number {
@@ -58,7 +59,7 @@ export function getNotationAssemblySizingForCellHeight(
   const buttonGridHeight = getButtonGridHeightForCellHeight(normalizedCellHeight);
   const pitchViewportHeight = getPitchViewportHeightForCellHeight(normalizedCellHeight, normalizedRowCount);
   const drumRowHeight = getDrumRowHeightFromCellHeight(normalizedCellHeight);
-  const drumCanvasHeight = DRUM_ROW_COUNT * drumRowHeight;
+  const drumCanvasHeight = (visibility.drumRowCount ?? DRUM_ROW_COUNT) * drumRowHeight;
   const assemblyHeight = pitchViewportHeight
     + (visibility.includeButtonGrid === false ? 0 : buttonGridHeight)
     + (visibility.includeDrumGrid === false ? 0 : drumCanvasHeight);
@@ -80,11 +81,9 @@ export function getNotationAssemblySizingForCellHeight(
   };
 }
 
-export function resolveNotationAssemblySizing(params: {
+export function resolveNotationAssemblySizing(params: NotationAssemblyVisibility & {
   availableHeight: number;
   rowCount: number;
-  includeButtonGrid?: boolean;
-  includeDrumGrid?: boolean;
 }): NotationAssemblySizing {
   const availableHeight = Number.isFinite(params.availableHeight)
     ? Math.max(0, params.availableHeight)

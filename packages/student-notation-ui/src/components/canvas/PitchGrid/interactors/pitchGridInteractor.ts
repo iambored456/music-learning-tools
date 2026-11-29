@@ -13,6 +13,7 @@ import { drawEraserPreview } from './PitchGridEraserPreview.ts';
  * @see index.ts for barrel exports
  */
 import store from '@state/initStore.ts';
+import { isPitchAllowed, limitedAppOptions } from '@/core/limitedAppLink.ts';
 import { canPlaceIndividualSixteenth, canPlaceStampAlongsideIndividuals } from '@/rhythm/individualSixteenthPlacement.ts';
 import { drawIndividualSixteenthNote } from '../renderers/notes.ts';
 import { getMacrobeatInfo, getPlacedTonicSigns } from '@state/selectors.ts';
@@ -90,7 +91,12 @@ const interactionCoordinator = new PitchGridInteractionCoordinator({
   placementFillNoteIds,
   getPitchForRow,
   getTimeAlignedCanvasColumn,
-  getChordPitchesForRootPitch: rootPitch => getChordPitchesFromIntervals(rootPitch, store.state),
+  getChordPitchesForRootPitch: rootPitch => {
+    const pitches = getChordPitchesFromIntervals(rootPitch, store.state);
+    return limitedAppOptions?.pitchRange
+      ? pitches.filter(pitch => isPitchAllowed(store.state.fullRowData.findIndex(row => row.toneNote === pitch)))
+      : pitches;
+  },
   findNearestMeasureBoundary
 });
 
@@ -151,7 +157,7 @@ function isAnnotationToolActive(): boolean {
 
 function getPitchForRow(rowIndex: number): string | null {
   const rowData = store.state.fullRowData[rowIndex];
-  if (!rowData || rowData.isBoundary) {
+  if (!rowData || rowData.isBoundary || !isPitchAllowed(rowIndex)) {
     return null;
   }
   return rowData.toneNote;
@@ -413,7 +419,7 @@ function handleMouseDown(e: MouseEvent) {
   const scrollLeft = document.getElementById('canvas-container')?.scrollLeft ?? 0;
   const colIndex = GridCoordsService.getColumnIndex(x + scrollLeft,
     e.button !== 2 && !rightClickEraserInteractor.getIsActive() && store.state.selectedTool === 'note' &&
-    (activeNote?.shape === 'diamond' || store.state.selectedNote?.shape === 'diamond') ? 2 : 1);
+    (activeNote || store.state.selectedNote?.shape === 'diamond') ? 2 : 1);
   const rowIndex = GridCoordsService.getPitchRowIndex(y);
 
   if (e.button === 2 || (e.button === 0 && store.state.selectedTool === 'eraser')) {
@@ -469,7 +475,7 @@ function handleMouseDown(e: MouseEvent) {
     );
     if (existingNotePreviewResult.handled) {
       activeNote = existingNotePreviewResult.state.activeNote;
-      if (activeNote?.shape === 'diamond') isDragging = true;
+      if (activeNote && activeNote.shape !== 'circle') isDragging = true;
       lastDragRow = existingNotePreviewResult.state.lastDragRow;
       activePreviewPitches = existingNotePreviewResult.state.activePreviewPitches;
       return; // Don't process as a new note placement
@@ -552,7 +558,7 @@ function handleMouseMove(e: MouseEvent, sourceCanvasOverride?: HTMLCanvasElement
   const scrollLeft = document.getElementById('canvas-container')?.scrollLeft ?? 0;
   const colIndex = GridCoordsService.getColumnIndex(x + scrollLeft,
     e.button !== 2 && !rightClickEraserInteractor.getIsActive() && store.state.selectedTool === 'note' &&
-    (activeNote?.shape === 'diamond' || store.state.selectedNote?.shape === 'diamond') ? 2 : 1);
+    (activeNote || store.state.selectedNote?.shape === 'diamond') ? 2 : 1);
   const rowIndex = GridCoordsService.getPitchRowIndex(y);
 
   if (!pitchHoverCtx) {return;}

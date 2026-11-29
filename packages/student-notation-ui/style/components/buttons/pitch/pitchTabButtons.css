@@ -128,7 +128,7 @@
 
 .pitch-tab-content.pitch-combined-content {
     display: grid;
-    grid-template-columns: max-content minmax(15rem, 1fr) max-content;
+    grid-template-columns: minmax(15rem, 1fr) max-content max-content;
     gap: 0;
     align-items: stretch;
     overflow-x: visible;

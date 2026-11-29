@@ -76,7 +76,6 @@
   let lessonGuideSteps = $state<GuideStep[]>([]);
   let lessonGuideIndex = $state(0);
   let lessonGuideVisible = $state(false);
-  let lessonGuideDismissed = $state(false);
   let isRetryingPortion = $state(false);
 
   // Non-workshop exercise state (overdub-format exercise templates)
@@ -307,7 +306,6 @@
     lessonGuideSteps = buildLessonGuideSteps(template);
     lessonGuideIndex = 0;
     lessonGuideVisible = lessonGuideSteps.length > 0;
-    lessonGuideDismissed = false;
   }
 
   function handleGuidePrev() {
@@ -320,16 +318,6 @@
     if (lessonGuideIndex >= lessonGuideSteps.length - 1) return;
     lessonGuideIndex += 1;
     hardCutToGuideStep(lessonGuideIndex);
-  }
-
-  function handleGuideExit() {
-    if (isActive) {
-      handleStop();
-      return;
-    }
-    lessonGuideVisible = false;
-    lessonGuideDismissed = true;
-    cancelLessonAvatarSpeech();
   }
 
   /**
@@ -350,7 +338,6 @@
 
     const phase = exerciseState.getCurrentPhaseMeta();
     if (!phase?.instructionMessage) return;
-    if (lessonGuideDismissed) return;
 
     const key = `${exerciseState.state.currentLoop}:${exerciseState.state.currentPhaseIndex}:${phase.instructionMessage}`;
     if (key === lastInstructionKey) return;
@@ -647,7 +634,7 @@
     const notes = exerciseState.getGeneratedNotes();
 
     // Speak first lesson instruction before playback begins.
-    if (lessonGuideSteps.length > 0 && !lessonGuideDismissed) {
+    if (lessonGuideSteps.length > 0) {
       lessonGuideIndex = 0;
       await speakGuideStep(0);
       if (generation !== lessonStartGeneration) return;
@@ -699,7 +686,6 @@
     lessonGuideVisible = false;
     lessonGuideIndex = 0;
     lessonGuideSteps = [];
-    lessonGuideDismissed = false;
     cancelLessonAvatarSpeech();
 
     // Dispose the avatar
@@ -908,13 +894,6 @@
         >
           &#8594;
         </button>
-        <button
-          class="lesson-guide-btn lesson-guide-exit"
-          aria-label="Exit lesson guide"
-          onclick={handleGuideExit}
-        >
-          &#10005;
-        </button>
       </div>
       {#if lessonGuideSteps[lessonGuideIndex]?.segmentName}
         <div class="lesson-guide-segment">{lessonGuideSteps[lessonGuideIndex].segmentName}</div>
@@ -1086,10 +1065,6 @@
   .lesson-guide-btn:disabled {
     opacity: 0.35;
     cursor: not-allowed;
-  }
-
-  .lesson-guide-exit {
-    margin-left: auto;
   }
 
   .lesson-guide-count {

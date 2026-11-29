@@ -3,6 +3,7 @@
   import { appState } from '@mlt/singing-trainer-core/stores/appState.svelte.js';
   import { pitchState, secondPitchState, duetState } from '@mlt/singing-trainer-core/stores/pitchState.svelte.js';
   import InputDecibelMeter from './InputDecibelMeter.svelte';
+  import StartButton from './StartButton.svelte';
   import {
     getPreferredInputDeviceId,
     listAudioInputDevices,
@@ -130,7 +131,12 @@
         </button>
       {/if}
     </div>
-    <InputDecibelMeter inputLevelDb={inputState.inputLevelDb} label={`Input ${input} level`} />
+    <div class:meter-row={input === 1}>
+      {#if input === 1}
+        <StartButton compact={true} />
+      {/if}
+      <InputDecibelMeter inputLevelDb={inputState.inputLevelDb} label={`Input ${input} level`} />
+    </div>
     {#if applying === input}
       <p class="hint">Starting Input {input}...</p>
     {/if}
@@ -162,6 +168,13 @@
     font-size: var(--font-size-sm);
     color: var(--color-text);
     font-weight: 600;
+  }
+
+  .meter-row {
+    display: grid;
+    grid-template-columns: max-content minmax(0, 1fr);
+    align-items: center;
+    gap: var(--spacing-sm);
   }
 
   .refresh-btn {

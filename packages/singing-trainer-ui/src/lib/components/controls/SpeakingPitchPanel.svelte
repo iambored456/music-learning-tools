@@ -4,16 +4,26 @@
   import { overdubExerciseState } from '@mlt/singing-trainer-core/stores/overdubExerciseState.svelte.js';
   import { untrack } from 'svelte';
   import { getPitchByMidi } from '@mlt/pitch-data';
+  import CalibrateSpeakingPitchButton from './CalibrateSpeakingPitchButton.svelte';
 
   interface Props {
     onCalibrate: () => void;
+    showZoom?: boolean;
   }
 
-  let { onCalibrate }: Props = $props();
+  let { onCalibrate, showZoom = true }: Props = $props();
 
   const DEFAULT_SPEAKING_PITCH_MIDI = 60;
   const speakingPitchMidi = $derived(preferencesStore.speakingPitchMidi);
   const displayedSpeakingPitchMidi = $derived(speakingPitchMidi ?? DEFAULT_SPEAKING_PITCH_MIDI);
+  const speakingPitchRange = $derived.by(() => {
+    const centerMidi = Math.round(displayedSpeakingPitchMidi);
+    return { minMidi: centerMidi - 6, maxMidi: centerMidi + 20 };
+  });
+  const isZoomedToSpeakingPitch = $derived(
+    appState.state.yAxisRange.minMidi === speakingPitchRange.minMidi &&
+    appState.state.yAxisRange.maxMidi === speakingPitchRange.maxMidi
+  );
   const speakingPitchDisplay = $derived((() => {
     const roundedMidi = Math.round(displayedSpeakingPitchMidi);
     const pitch = getPitchByMidi(roundedMidi);
@@ -36,21 +46,8 @@
     return appState.state.showOctaveLabels ? label : label.replace(/\d+$/, '');
   })());
 
-  function adjustSpeakingPitch(semitones: number): void {
-    if (speakingPitchMidi !== null) {
-      preferencesStore.adjustSpeakingPitch(semitones);
-      return;
-    }
-
-    preferencesStore.setSpeakingPitch({
-      speakingPitchMidi: DEFAULT_SPEAKING_PITCH_MIDI + semitones,
-      speakingPitchLastCalibratedAt: new Date().toISOString(),
-    });
-  }
-
   function centerRangeAroundSpeakingPitch(): void {
-    const centerMidi = Math.round(displayedSpeakingPitchMidi);
-    appState.setYAxisRange({ minMidi: centerMidi - 6, maxMidi: centerMidi + 20 });
+    appState.setYAxisRange(speakingPitchRange);
   }
 
   function applyNaturalKeyAccidentalPreference(midi: number): void {
@@ -75,36 +72,16 @@
 </script>
 
 <div class="speaking-pitch-panel">
-  <div class="panel-heading">
-    <h2 class="panel-title">Speaking Pitch</h2>
-    <button class="highlight-toggle" class:active={appState.state.drone.useSpeakingPitch}
-      type="button" disabled={!preferencesStore.isCalibrated}
-      aria-label="Highlight speaking pitch" aria-pressed={appState.state.drone.useSpeakingPitch}
-      title={preferencesStore.isCalibrated ? 'Toggle speaking pitch highlight' : 'Calibrate your speaking pitch to enable highlighting'}
-      onclick={() => appState.setDroneUseSpeakingPitch(!appState.state.drone.useSpeakingPitch)}>
-      <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true">
-        <circle cx="12" cy="12" r="4" />
-        <path d="M12 2v2m0 16v2M2 12h2m16 0h2M5 5l1.5 1.5m11 11L19 19M5 19l1.5-1.5m11-11L19 5" />
-      </svg>
-    </button>
-  </div>
+  <h2 class="panel-title">Speaking Pitch: {speakingPitchDisplay}</h2>
 
-  <div class="pitch-display">
-    <div class="pitch-value-row">
-      <button class="adjust-btn" type="button" onclick={() => adjustSpeakingPitch(-1)} aria-label="Lower pitch">
-        &minus;
-      </button>
-      <span class="note-name">{speakingPitchDisplay}</span>
-      <button class="adjust-btn" type="button" onclick={() => adjustSpeakingPitch(1)} aria-label="Raise pitch">
-        +
-      </button>
-    </div>
-    <div class="pitch-action-row">
-      <button class="recalibrate-button" type="button" onclick={onCalibrate}>Calibrate</button>
-      <button class="center-range-button" type="button" onclick={centerRangeAroundSpeakingPitch}>
+  <div class="pitch-action-row" class:pitch-action-row--centered={!showZoom}>
+    <CalibrateSpeakingPitchButton onclick={onCalibrate} />
+    {#if showZoom}
+      <button class="center-range-button" type="button" disabled={isZoomedToSpeakingPitch}
+        onclick={centerRangeAroundSpeakingPitch}>
         Zoom to
       </button>
-    </div>
+    {/if}
   </div>
 </div>
 
@@ -120,76 +97,13 @@
     color: var(--color-text);
   }
 
-  .panel-heading {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: 6px;
-  }
-
-  .highlight-toggle {
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    flex: 0 0 auto;
-    width: 28px;
-    height: 28px;
-    padding: 3px;
-    border: 1px solid transparent;
-    border-radius: 50%;
-    background: transparent;
-    color: var(--color-text-muted);
-    cursor: pointer;
-  }
-
-  .highlight-toggle.active {
-    color: var(--color-secondary);
-    background: color-mix(in srgb, var(--color-secondary) 15%, transparent);
-  }
-
-  .highlight-toggle.active circle { fill: currentColor; }
-  .highlight-toggle:hover:not(:disabled) { border-color: var(--color-secondary); }
-  .highlight-toggle:focus-visible { outline: 2px solid var(--color-primary); outline-offset: 2px; }
-  .highlight-toggle:disabled { opacity: 0.4; cursor: default; }
-
   .panel-title {
     margin: 0;
     color: var(--color-text);
-    font-size: var(--font-size-sm);
+    font-size: var(--font-size-lg);
     font-weight: 700;
-    letter-spacing: 0.05em;
+    line-height: 1.2;
     text-align: center;
-    text-transform: uppercase;
-  }
-
-  .recalibrate-button {
-    flex: 1;
-    min-width: 0;
-    padding: 3px 7px;
-    border: 1px solid var(--color-border-strong);
-    border-radius: var(--radius-sm);
-    background: var(--color-control);
-    color: var(--color-text);
-    font-size: var(--font-size-xs);
-    font-weight: 600;
-  }
-
-  .recalibrate-button:hover {
-    text-decoration: underline;
-  }
-
-  .pitch-display {
-    display: flex;
-    flex-direction: column;
-    align-items: stretch;
-    gap: var(--spacing-sm);
-  }
-
-  .pitch-value-row {
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    gap: var(--spacing-sm);
   }
 
   .pitch-action-row {
@@ -199,34 +113,9 @@
     width: 100%;
   }
 
-  .adjust-btn {
-    width: 28px;
-    height: 28px;
-    display: inline-flex;
-    align-items: center;
-    justify-content: center;
-    border: 1px solid var(--color-border-strong);
-    border-radius: var(--radius-sm);
-    background: var(--color-control);
-    color: var(--color-text);
-    font-size: var(--font-size-lg);
-    font-weight: 600;
-    transition: background-color 0.15s ease, border-color 0.15s ease;
-  }
-
-  .adjust-btn:hover {
-    background: var(--color-primary);
-    border-color: var(--color-primary);
-    color: #fff;
-  }
-
-  .note-name {
-    min-width: 80px;
-    color: var(--color-text);
-    font-size: var(--font-size-2xl);
-    font-weight: 700;
-    line-height: 1;
-    text-align: center;
+  .pitch-action-row--centered {
+    align-self: center;
+    width: min(100%, 8rem);
   }
 
   .center-range-button {
@@ -241,8 +130,10 @@
     font-weight: 600;
   }
 
-  .center-range-button:hover {
+  .center-range-button:hover:not(:disabled) {
     border-color: var(--color-secondary);
   }
+
+  .center-range-button:disabled { opacity: 0.4; cursor: default; }
 
 </style>

@@ -7,7 +7,7 @@
 
 import type { PitchRowData, AccidentalMode } from '@mlt/types';
 import type { CoordinateUtils, LegendHighlightConfig, LegendHighlightEntry } from '../types.js';
-import { drawHorizontalLines } from './gridLines.js';
+import { drawHorizontalLines, type HorizontalLinesConfig } from './gridLines.js';
 import { getPitchRowBounds } from './coordinateUtils.js';
 
 // ============================================================================
@@ -23,6 +23,7 @@ export interface LegendRenderConfig {
   cellHeight: number;
   /** Width of each legend column (A and B) in pixels */
   legendColumnWidth: number;
+  reverseLeftLegendColumns?: boolean;
   /** Color mode for rendering */
   colorMode: 'color' | 'bw';
   /** Whether to show frequency labels instead of pitch names */
@@ -45,6 +46,7 @@ export interface LegendRenderConfig {
   highlight?: LegendHighlightConfig;
   /** Optional label overrides by pitch class (0-11). When set, replaces pitch name with the override string. */
   labelOverrides?: Map<number, string>;
+  labelScale?: number;
   /** Optional label overrides by exact MIDI pitch. These take priority over pitch-class overrides. */
   midiLabelOverrides?: Map<number, string>;
   /** Whole cells owned by an animated replacement rather than this canvas. */
@@ -57,6 +59,7 @@ export interface LegendRenderConfig {
   horizontalGridStyle?: 'default' | 'student-notation';
   /** Color used for the emphasized solid reference line. */
   horizontalGridReferenceLineColor?: string;
+  horizontalGridAccent?: HorizontalLinesConfig['horizontalGridAccent'];
   /** Color used for ordinary solid horizontal lines. */
   horizontalGridDefaultLineColor?: string;
   /** Pixel width used for ordinary solid horizontal lines. */
@@ -268,6 +271,8 @@ export function drawLegend(
   const pixelRatio = getCanvasPixelRatio(ctx.canvas);
   const snap = (value: number): number => snapToDevicePixel(value, pixelRatio);
   const highlightEntries = normalizeHighlights(config.highlight);
+  const labelScale = config.labelScale ?? 1;
+  const outlineWidth = getLegendTextStrokeWidth(pixelRatio);
 
   // Each legend has two columns (A and B), split evenly
   const colWidth = legendColumnWidth;
@@ -346,7 +351,7 @@ export function drawLegend(
       if (label === null) continue;
 
       // Draw text
-      const fontSize = getLegendFontSize(cellWidth, cellHeight, label.length, pixelRatio);
+      const fontSize = getLegendFontSize(cellWidth, cellHeight, label.length, pixelRatio) * labelScale;
 
       ctx.font = `bold ${fontSize}px 'Atkinson Hyperlegible Next', sans-serif`;
       ctx.textAlign = 'center';
@@ -354,6 +359,18 @@ export function drawLegend(
 
       const textX = snap(cumulativeX + colWidth / 2);
       const textY = snap(y);
+
+      if (labelScale > 1) {
+        const metrics = ctx.measureText(label);
+        const inkWidth = Math.max(1, metrics.width, 2 * metrics.actualBoundingBoxLeft, 2 * metrics.actualBoundingBoxRight);
+        const fit = Math.min(
+          (colWidth * 0.85 - outlineWidth) / inkWidth,
+          ((textY - cellTop) * 0.85 - outlineWidth / 2) / Math.max(1, metrics.actualBoundingBoxAscent),
+          ((cellBottom - textY) * 0.85 - outlineWidth / 2) / Math.max(1, metrics.actualBoundingBoxDescent),
+        );
+        if (fit <= 0) continue;
+        if (fit < 1) ctx.font = `bold ${fontSize * fit}px 'Atkinson Hyperlegible Next', sans-serif`;
+      }
 
       const progress = Number.isFinite(config.octaveLabelProgress)
         ? Math.max(0, Math.min(1, config.octaveLabelProgress!)) : 1;
@@ -391,7 +408,7 @@ export function drawLegend(
 
       // Text stroke (outline)
       ctx.strokeStyle = `#212529${textAlpha}`;
-      ctx.lineWidth = getLegendTextStrokeWidth(pixelRatio);
+      ctx.lineWidth = outlineWidth;
       ctx.lineJoin = 'round';
       drawText('strokeText');
 
@@ -466,6 +483,7 @@ export function drawLegendsToSeparateCanvases(
         horizontalGridStyle: config.horizontalGridStyle,
         horizontalGridReferencePitchClass: config.horizontalGridReferencePitchClass,
         horizontalGridReferenceLineColor: config.horizontalGridReferenceLineColor,
+        horizontalGridAccent: config.horizontalGridAccent,
         horizontalGridDefaultLineColor: config.horizontalGridDefaultLineColor,
         horizontalGridDefaultLineWidth: config.horizontalGridDefaultLineWidth,
         horizontalGridDashedLineWidth: config.horizontalGridDashedLineWidth,
@@ -478,12 +496,11 @@ export function drawLegendsToSeparateCanvases(
     );
   };
 
-  // Left legend: B column first, then A (reading from right to left towards grid)
   if (leftCtx) {
     // Clear the canvas
     leftCtx.clearRect(0, 0, leftCtx.canvas.width, leftCtx.canvas.height);
     drawGridLineUnderlay(leftCtx);
-    drawLegend(leftCtx, config, options, ['B', 'A'] as const);
+    drawLegend(leftCtx, config, options, config.reverseLeftLegendColumns ? ['A', 'B'] : ['B', 'A']);
   }
 
   // Right legend: A column first, then B (reading from left to right away from grid)

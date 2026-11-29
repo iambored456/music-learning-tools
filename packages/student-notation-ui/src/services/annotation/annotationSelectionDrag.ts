@@ -3,6 +3,7 @@ import { canvasToTime, timeToCanvas } from '@services/columnMapService.ts';
 import store from '@state/initStore.ts';
 import { getMacrobeatInfo } from '@state/selectors.ts';
 import { getColumnX } from '@components/canvas/PitchGrid/renderers/rendererUtils.ts';
+import { isPitchAllowed, limitedAppOptions } from '@/core/limitedAppLink.ts';
 
 export type SelectionDragTotals = { col: number; row: number };
 export type SelectionDragStart = { col: number; row: number };
@@ -12,8 +13,6 @@ export function applyLassoSelectionDrag(params: {
   selectionDragStart: SelectionDragStart;
   selectionDragTotal: SelectionDragTotals;
   currentPointerGrid: { col: number; row: number };
-  initialDragStartRank: number | null;
-  currentStartRank: number;
   renderOptions: any;
 }): { moved: boolean; nextSelectionDragTotal: SelectionDragTotals; nextConvexHull: any } {
   const {
@@ -21,20 +20,23 @@ export function applyLassoSelectionDrag(params: {
     selectionDragStart,
     selectionDragTotal,
     currentPointerGrid,
-    initialDragStartRank,
-    currentStartRank,
     renderOptions
   } = params;
 
-  const rankShift = initialDragStartRank !== null ? currentStartRank - initialDragStartRank : 0;
-  const compensatedRow = currentPointerGrid.row - rankShift;
 
   const dCol = Math.round(currentPointerGrid.col - selectionDragStart.col);
-  const dRow = Math.round(compensatedRow - selectionDragStart.row);
+  const dRow = Math.round(currentPointerGrid.row - selectionDragStart.row);
 
+  const rowDelta = dRow - selectionDragTotal.row;
+  const wouldLeaveRange = limitedAppOptions?.pitchRange && rowDelta !== 0 && selection.selectedItems.some(item => {
+    if (!['note', 'sixteenthStamp', 'sixteenthThreeStamp', 'tripletStamp', 'tonicSign'].includes(item.type)) return false;
+    const row = (item.data.globalRow ?? item.data.row) + rowDelta;
+    const offsets = Object.values<number>(item.data.shapeOffsets ?? {});
+    return !isPitchAllowed(row) || offsets.some(offset => !isPitchAllowed(row + offset));
+  });
   const movementNeeded = {
     col: dCol - selectionDragTotal.col,
-    row: dRow - selectionDragTotal.row
+    row: wouldLeaveRange ? 0 : rowDelta
   };
 
   if (movementNeeded.col === 0 && movementNeeded.row === 0) {
@@ -206,7 +208,7 @@ export function applyLassoSelectionDrag(params: {
     }
   });
 
-  const nextSelectionDragTotal = { col: dCol, row: dRow };
+  const nextSelectionDragTotal = { col: dCol, row: selectionDragTotal.row + movementNeeded.row };
   const nextConvexHull = computeConvexHullForSelectedItems({
     selectedItems: selection.selectedItems,
     renderOptions,

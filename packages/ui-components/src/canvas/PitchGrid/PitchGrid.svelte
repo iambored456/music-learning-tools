@@ -15,6 +15,7 @@
     PitchGridViewport,
     CoordinateUtils,
     CurrentPitch,
+    PitchGridBaseProps,
     LegendHighlightConfig,
     PitchRowHighlightConfig,
     PitchRowHighlightEntry,
@@ -50,6 +51,7 @@
     type TimeBasedVerticalLinesConfig,
   } from './renderers/gridLines.js';
   import {
+    drawLyricHighlight,
     drawSingleColumnOvalNote,
     drawTwoColumnOvalNote,
     drawTonicShape,
@@ -78,6 +80,7 @@
     cellHeight: number;
     rowPositionOffsets?: readonly number[];
     legendColumnWidthUnits?: number;
+    reverseLeftLegendColumns?: boolean;
     colorMode?: 'color' | 'bw';
     degreeDisplayMode?: DegreeDisplayMode;
     accidentalMode?: AccidentalMode;
@@ -85,6 +88,7 @@
     showOctaveLabels?: boolean;
     showLegendLabels?: boolean;
     showAccidentalLabels?: boolean;
+    showLeftLegend?: boolean;
     showRightLegend?: boolean;
     legendHighlight?: LegendHighlightConfig;
     rowHighlight?: PitchRowHighlightConfig;
@@ -95,6 +99,7 @@
     /** Use Student Notation's fixed line weights and red C reference. */
     horizontalGridStyle?: 'default' | 'student-notation';
     horizontalGridReferenceLineColor?: string;
+    horizontalGridAccent?: PitchGridBaseProps['horizontalGridAccent'];
     horizontalGridDefaultLineColor?: string;
     horizontalGridDefaultLineWidth?: number;
     horizontalGridDashedLineWidth?: number;
@@ -103,6 +108,7 @@
     focusedPitchClasses?: Set<number> | null;
     focusColorsEnabled?: boolean;
     legendLabelOverrides?: Map<number, string>;
+    legendLabelScale?: number;
     legendMidiLabelOverrides?: Map<number, string>;
     legendOctaveLabelProgress?: number;
     hiddenLegendMidi?: ReadonlySet<number>;
@@ -142,6 +148,7 @@
     cellHeight,
     rowPositionOffsets,
     legendColumnWidthUnits = 3,
+    reverseLeftLegendColumns = false,
     colorMode = 'color',
     degreeDisplayMode = 'off',
     accidentalMode = { sharp: true, flat: true },
@@ -149,6 +156,7 @@
     showOctaveLabels = true,
     showLegendLabels = true,
     showAccidentalLabels = true,
+    showLeftLegend = true,
     showRightLegend = true,
     legendHighlight,
     rowHighlight,
@@ -158,6 +166,7 @@
     showColumnGrid = false,
     horizontalGridReferencePitchClass = null,
     horizontalGridReferenceLineColor = '#adb5bd',
+    horizontalGridAccent,
     horizontalGridDefaultLineColor = '#ced4da',
     horizontalGridDefaultLineWidth,
     horizontalGridDashedLineWidth,
@@ -166,6 +175,7 @@
     focusedPitchClasses = null,
     focusColorsEnabled = false,
     legendLabelOverrides,
+    legendLabelScale,
     legendMidiLabelOverrides,
     legendOctaveLabelProgress = 1,
     hiddenLegendMidi,
@@ -204,8 +214,9 @@
   // Each legend contains two equal-width label columns.
   const legendColumnWidth = $derived(cellWidth * legendColumnWidthUnits);
   const legendCanvasWidth = $derived(legendColumnWidth * 2);
-  const showLegends = $derived(showLegendLabels);
-  const legendTotalWidth = $derived(showLegends ? legendCanvasWidth * (showRightLegend ? 2 : 1) : 0);
+  const leftLegendVisible = $derived(showLegendLabels && showLeftLegend);
+  const rightLegendVisible = $derived(showLegendLabels && showRightLegend);
+  const legendTotalWidth = $derived(legendCanvasWidth * (Number(leftLegendVisible) + Number(rightLegendVisible)));
   const gridWidth = $derived(Math.max(0, viewport.containerWidth - legendTotalWidth));
 
   // ============================================================================
@@ -281,6 +292,7 @@
         horizontalGridStyle,
         horizontalGridReferencePitchClass,
         horizontalGridReferenceLineColor,
+        horizontalGridAccent,
         horizontalGridDefaultLineColor,
         horizontalGridDefaultLineWidth,
         horizontalGridDashedLineWidth,
@@ -299,7 +311,7 @@
     }
 
     // Render legends if enabled and contexts are available
-    if (showLegends && (leftCtx || rightCtx)) {
+    if (leftCtx || rightCtx) {
       renderLegends(coords, paddedStartRow, paddedEndRow);
     }
   }
@@ -488,6 +500,12 @@
       getFillLevel: (note) => noteFillLevels?.get(note.uuid) ?? 0,
       getScaleDegreeLabel,
     };
+
+    for (const note of visibleNotes) {
+      if (note.shape === 'oval' || note.shape === 'circle') {
+        drawLyricHighlight(renderCtx, noteContext, note, note.globalRow!);
+      }
+    }
 
     // Match Student Notation's placement order: later notes paint over earlier ones.
     for (const note of visibleNotes) {
@@ -764,6 +782,7 @@
       cellWidth,
       cellHeight,
       legendColumnWidth,
+      reverseLeftLegendColumns,
       colorMode,
       showFrequencyLabels,
       showOctaveLabels,
@@ -774,6 +793,7 @@
       focusColorsEnabled,
       highlight: legendHighlight,
       labelOverrides: legendLabelOverrides,
+      labelScale: legendLabelScale,
       midiLabelOverrides: legendMidiLabelOverrides,
       octaveLabelProgress: legendOctaveLabelProgress,
       hiddenMidi: hiddenLegendMidi,
@@ -781,6 +801,7 @@
       horizontalGridStyle,
       horizontalGridReferencePitchClass,
       horizontalGridReferenceLineColor,
+      horizontalGridAccent,
       horizontalGridDefaultLineColor,
       horizontalGridDefaultLineWidth,
       horizontalGridDashedLineWidth,
@@ -850,22 +871,18 @@
     ctx.scale(dpr, dpr);
 
     // Set up legend canvases if they exist
-    if (legendLeftCanvas) {
-      leftCtx = legendLeftCanvas.getContext('2d');
-      if (leftCtx) {
-        legendLeftCanvas.width = legendCanvasWidth * dpr;
-        legendLeftCanvas.height = viewport.containerHeight * dpr;
-        leftCtx.scale(dpr, dpr);
-      }
+    leftCtx = legendLeftCanvas?.getContext('2d') ?? null;
+    if (legendLeftCanvas && leftCtx) {
+      legendLeftCanvas.width = legendCanvasWidth * dpr;
+      legendLeftCanvas.height = viewport.containerHeight * dpr;
+      leftCtx.scale(dpr, dpr);
     }
 
-    if (legendRightCanvas) {
-      rightCtx = legendRightCanvas.getContext('2d');
-      if (rightCtx) {
-        legendRightCanvas.width = legendCanvasWidth * dpr;
-        legendRightCanvas.height = viewport.containerHeight * dpr;
-        rightCtx.scale(dpr, dpr);
-      }
+    rightCtx = legendRightCanvas?.getContext('2d') ?? null;
+    if (legendRightCanvas && rightCtx) {
+      legendRightCanvas.width = legendCanvasWidth * dpr;
+      legendRightCanvas.height = viewport.containerHeight * dpr;
+      rightCtx.scale(dpr, dpr);
     }
 
     // Initial render
@@ -912,6 +929,7 @@
     void showColumnGrid;
     void horizontalGridReferencePitchClass;
     void horizontalGridReferenceLineColor;
+    void horizontalGridAccent;
     void horizontalGridDefaultLineColor;
     void horizontalGridDefaultLineWidth;
     void horizontalGridDashedLineWidth;
@@ -921,6 +939,7 @@
     void legendHighlight;
     void showAccidentalLabels;
     void legendLabelOverrides;
+    void legendLabelScale;
     void legendMidiLabelOverrides;
     void legendOctaveLabelProgress;
     void hiddenLegendMidi;
@@ -946,6 +965,7 @@
   $effect(() => {
     void gridWidth;
     void legendCanvasWidth;
+    void reverseLeftLegendColumns;
     void viewport.containerHeight;
     void legendLeftCanvas;
     void legendRightCanvas;
@@ -957,7 +977,7 @@
 </script>
 
 <div class="pitch-grid-container">
-  {#if showLegends}
+  {#if leftLegendVisible}
     <canvas
       bind:this={legendLeftCanvas}
       class="pitch-grid-legend pitch-grid-legend--left"
@@ -973,7 +993,7 @@
     style:height="{viewport.containerHeight}px"
   ></canvas>
 
-  {#if showLegends && showRightLegend}
+  {#if rightLegendVisible}
     <canvas
       bind:this={legendRightCanvas}
       class="pitch-grid-legend pitch-grid-legend--right"

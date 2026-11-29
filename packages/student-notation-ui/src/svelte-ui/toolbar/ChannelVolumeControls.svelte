@@ -1,13 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte';
   import store from '@state/initStore.ts';
+  import { getVolumeWaveCount } from '@utils/volumeWaves.ts';
+  import { enabledNoteVoices } from '@/core/limitedAppLink.ts';
 
-  const channels = [
-    { color: '#44bcef', name: 'Blue' },
-    { color: '#d293e0', name: 'Purple' },
-    { color: '#ee9561', name: 'Orange' },
-    { color: '#81c273', name: 'Green' }
-  ];
+  const channels = enabledNoteVoices;
   const travel = 120;
   const trackInset = 20;
   const popupHeight = 47;
@@ -141,7 +138,9 @@
   onblur={() => finish(true)} onresize={() => finish(true)} />
 
 {#each channels as channel}
-  <button type="button" class="channel-volume-button" class:active={active?.color === channel.color}
+  {@const channelLevel = levels[channel.color] ?? 1}
+  <button type="button" class="channel-volume-button volume-wave-button" class:active={active?.color === channel.color}
+    data-volume-waves={getVolumeWaveCount(channelLevel)}
     style:color={channel.color} role="slider" aria-label={`${channel.name} channel volume`}
     aria-valuemin="0" aria-valuemax="100" aria-valuenow={Math.round((levels[channel.color] ?? 1) * 100)}
     aria-valuetext={`${Math.round((levels[channel.color] ?? 1) * 100)} percent`}
@@ -151,7 +150,7 @@
     onkeydown={(event) => keyDown(event, channel)}
     onkeyup={() => { if (active?.pointerId === null) finish(); }}
     onblur={() => finish()} oncontextmenu={(event) => event.preventDefault()}>
-    <span class="speaker" class:volume-icon-muted={(levels[channel.color] ?? 1) === 0}
+    <span class="volume-wave-icon"
       style:mask-image={`url("${iconUrl}")`} aria-hidden="true"></span>
   </button>
 {/each}
@@ -169,17 +168,9 @@
   .channel-volume-button {
     display: grid;
     place-items: center;
-    width: auto;
-    height: 72%;
-    max-width: 100%;
-    max-height: 28px;
+    width: min(100cqi, calc((100cqb - 3 * var(--channel-volume-gap)) / 4));
     min-width: 0;
     min-height: 0;
-    aspect-ratio: 1;
-    padding: 2px;
-    border: 1.5px solid currentColor;
-    border-radius: 50%;
-    background: var(--c-surface);
     cursor: ew-resize;
     touch-action: none;
     user-select: none;
@@ -187,8 +178,6 @@
   .channel-volume-button:hover, .channel-volume-button.active {
     background: color-mix(in srgb, currentColor 12%, var(--c-surface));
   }
-  .channel-volume-button:focus-visible { outline: 2px solid currentColor; outline-offset: 2px; }
-  .speaker { width: 100%; height: 100%; background: currentColor; mask-size: contain; mask-repeat: no-repeat; mask-position: center; }
   .channel-volume-popup {
     position: fixed;
     margin: 0;

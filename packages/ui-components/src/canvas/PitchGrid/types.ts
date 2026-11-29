@@ -373,6 +373,8 @@ export interface PitchGridBaseProps {
   rowPositionOffsets?: readonly number[];
   /** Width of each of the legend's two label columns, expressed in cell-width units. */
   legendColumnWidthUnits?: number;
+  /** Place column A on the outside of the left legend and column B next to the grid. */
+  reverseLeftLegendColumns?: boolean;
 
   // === Visual Options ===
   /** Color mode for rendering */
@@ -385,12 +387,17 @@ export interface PitchGridBaseProps {
   showFrequencyLabels?: boolean;
   /** Whether to show octave labels on legend */
   showOctaveLabels?: boolean;
+  /** Whether to display each legend when legend labels are enabled. Defaults to true. */
+  showLeftLegend?: boolean;
+  showRightLegend?: boolean;
   /** 0–1 animation progress for shifting legend pitch letters left and fading octave numbers in. */
   legendOctaveLabelProgress?: number;
   /** Optional highlight overlay for legend labels */
   legendHighlight?: LegendHighlightConfig;
   /** Optional legend-label overrides keyed by pitch class. */
   legendLabelOverrides?: Map<number, string>;
+  /** Scale the standard legend text size, with larger text constrained to its cell. */
+  legendLabelScale?: number;
   /** Optional legend-label overrides keyed by exact MIDI pitch. */
   legendMidiLabelOverrides?: Map<number, string>;
   /** Hide complete legend cells while a consumer renders their animated replacements. */
@@ -410,6 +417,8 @@ export interface PitchGridBaseProps {
   horizontalGridStyle?: 'default' | 'student-notation';
   /** Optional color for the emphasized solid horizontal reference line. */
   horizontalGridReferenceLineColor?: string;
+  /** Emphasize one exact MIDI row with a solid line. */
+  horizontalGridAccent?: { midi: number; color: string };
   /** Optional color for ordinary solid horizontal pitch lines. */
   horizontalGridDefaultLineColor?: string;
   /** Optional pixel width for ordinary solid horizontal pitch lines. */

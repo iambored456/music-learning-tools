@@ -8,10 +8,12 @@ import { getMacrobeatInfo, getPlacedTonicSigns } from '../../state/selectors.ts'
 import { getSixteenthStampById } from '../../rhythm/sixteenthStamps.ts';
 import { getSixteenthThreeStampById } from '../../rhythm/sixteenthThreeStamps.ts';
 import { getTripletStampById } from '../../rhythm/tripletStamps.ts';
-import { BASE_ABSTRACT_UNIT, GRID_WIDTH_RATIO, DRUM_ROW_COUNT, DEFAULT_MIN_PRINT_ROW, DEFAULT_MAX_PRINT_ROW } from '../../core/constants.ts';
+import { BASE_ABSTRACT_UNIT, GRID_WIDTH_RATIO, DEFAULT_MIN_PRINT_ROW, DEFAULT_MAX_PRINT_ROW } from '../../core/constants.ts';
+import { drumRowOrder, type DrumRow } from '../../core/limitedAppLink.ts';
 import { getDrumRowHeightFromCellHeight } from '../../utils/drumGridSizing.ts';
 import { getLegendTotalWidthPx } from '../../utils/legendSizing.ts';
 import { getTonicLineKind, getTonicLineSections } from '../../utils/tonicLineStyling.ts';
+import { createPitchLegendPalette, DEFAULT_PITCH_LEGEND_SETTINGS, type PitchLegendPalette } from '../../utils/pitchLegendPalette.ts';
 import { renderPrintAnnotations } from './annotations.ts';
 import { printColor, svgElement as el, svgLine as line, svgRect as rect, svgText as text } from './svg.ts';
 import type { PrintGeometry } from './pageLayout.ts';
@@ -91,7 +93,12 @@ function resolvePitchRange(state: AppState, options: PrintOptions): [number, num
 }
 
 /** Dedicated vector renderer. No canvas capture, DOM measurement, theme, or live store access. */
-export function buildScoreScene(state: AppState, options: PrintOptions): ScoreScene {
+export function buildScoreScene(
+  state: AppState,
+  options: PrintOptions,
+  palette: PitchLegendPalette = createPitchLegendPalette(DEFAULT_PITCH_LEGEND_SETTINGS),
+  drumRows: readonly DrumRow[] = drumRowOrder
+): ScoreScene {
   const cell = BASE_ABSTRACT_UNIT;
   const half = cell / 2;
   const [topRow, bottomRow] = resolvePitchRange(state, options);
@@ -99,7 +106,7 @@ export function buildScoreScene(state: AppState, options: PrintOptions): ScoreSc
   const pitchHeight = (bottomRow - topRow + 2) * half;
   const drumRowHeight = getDrumRowHeightFromCellHeight(cell);
   const drumTop = header + pitchHeight;
-  const height = drumTop + (options.includeDrums ? DRUM_ROW_COUNT * drumRowHeight : 0);
+  const height = drumTop + (options.includeDrums ? drumRows.length * drumRowHeight : 0);
   const legendWidth = getLegendTotalWidthPx(state.cellWidth, cell);
   const map = columnMapService.getColumnMap(state);
   // The shared pixel service's screen cache does not include all score inputs.
@@ -125,6 +132,23 @@ export function buildScoreScene(state: AppState, options: PrintOptions): ScoreSc
   const music: string[] = [rect(0, 0, width, height, '#ffffff')];
   const leftLegend: string[] = [rect(0, 0, legendWidth, height, '#ffffff')];
   const rightLegend: string[] = [...leftLegend];
+  const legendColumns = [[leftLegend, 'B'], [rightLegend, 'A']] as const;
+  const legendColumnWidth = legendWidth / 2;
+  if (options.colorMode !== 'bw') {
+    // At each end of the gamut, the opposite legend column has a half-cell of padding.
+    const lastRow = state.fullRowData.length - 1;
+    const ends = [
+      { visible: topRow === 0, pitch: state.fullRowData[0], top: header, fill: palette.aboveC8 },
+      { visible: bottomRow === lastRow, pitch: state.fullRowData[lastRow], top: y(bottomRow), fill: palette.belowA0 }
+    ];
+    for (const { visible, pitch, top, fill } of ends) {
+      if (!visible || !pitch || pitch.isBoundary) { continue; }
+      for (const [legend, firstColumn] of legendColumns) {
+        const lx = pitch.column === firstColumn ? legendColumnWidth : 0;
+        legend.push(rect(lx, top, legendColumnWidth, half, fill));
+      }
+    }
+  }
   const focusPitches = new Set<number | undefined>();
   if (state.focusColours) {
     const modes = ['major', 'dorian', 'phrygian', 'lydian', 'mixolydian', 'minor', 'locrian'];
@@ -183,16 +207,16 @@ export function buildScoreScene(state: AppState, options: PrintOptions): ScoreSc
     const hiddenAccidental = row.isAccidental && !state.accidentalMode.sharp && !state.accidentalMode.flat && !state.showFrequencyLabels;
     if (!focused || hiddenAccidental) continue;
     // Mirror the column order, but keep text readable: left B/A, right A/B.
-    const columnWidth = legendWidth / 2;
     let label = row.isAccidental
       ? (state.accidentalMode.sharp && state.accidentalMode.flat ? row.pitch : state.accidentalMode.flat ? row.flatName : row.sharpName)
       : row.pitch;
     if (!state.showOctaveLabels) label = label.replace(/-?\d+/g, '');
     if (state.showFrequencyLabels) label = String(row.frequency);
-    for (const [legend, firstColumn] of [[leftLegend, 'B'], [rightLegend, 'A']] as const) {
-      const lx = row.column === firstColumn ? 0 : columnWidth;
-      legend.push(rect(lx, center - half, columnWidth, cell, color(row.hex), { stroke: '#ffffff', 'stroke-width': 0.5 }));
-      legend.push(text(lx + columnWidth / 2, center, label.replace(/#/g, '♯'), Math.min(cell * 0.42, columnWidth / Math.max(1, label.length) * 1.55), '#ffffff', { stroke: '#333333', 'stroke-width': 0.4, 'paint-order': 'stroke' }));
+    const fill = options.colorMode === 'bw' ? color(row.hex) : (palette.rows[rowIndex] ?? '#ffffff');
+    for (const [legend, firstColumn] of legendColumns) {
+      const lx = row.column === firstColumn ? 0 : legendColumnWidth;
+      legend.push(rect(lx, center - half, legendColumnWidth, cell, fill, { stroke: '#ffffff', 'stroke-width': 0.5 }));
+      legend.push(text(lx + legendColumnWidth / 2, center, label.replace(/#/g, '♯'), Math.min(cell * 0.42, legendColumnWidth / Math.max(1, label.length) * 1.55), '#ffffff', { stroke: '#333333', 'stroke-width': 0.4, 'paint-order': 'stroke' }));
     }
   }
 
@@ -288,22 +312,22 @@ export function buildScoreScene(state: AppState, options: PrintOptions): ScoreSc
   }
 
   if (options.includeDrums) {
-    for (let track = 0; track < DRUM_ROW_COUNT; track++) {
-      music.push(line(0, drumTop + track * drumRowHeight, width, drumTop + track * drumRowHeight));
-      const drumLabel = text(legendWidth / 2, drumTop + (track + 0.5) * drumRowHeight, ['High', 'Middle', 'Low'][track], cell * 0.33);
+    for (const [row, track] of drumRows.entries()) {
+      music.push(line(0, drumTop + row * drumRowHeight, width, drumTop + row * drumRowHeight));
+      const drumLabel = text(legendWidth / 2, drumTop + (row + 0.5) * drumRowHeight, { H: 'High', M: 'Middle', L: 'Low' }[track], cell * 0.33);
       leftLegend.push(drumLabel);
       rightLegend.push(drumLabel);
       for (let column = 0; column < map.totalCanvasColumns; column++) {
         if (tonicColumns.has(column)) continue;
-        const hit = state.placedNotes.find(note => note.isDrum && String(note.drumTrack) === ['H', 'M', 'L'][track] && note.startColumnIndex === column);
-        const cy = drumTop + (track + 0.5) * drumRowHeight;
+        const hit = state.placedNotes.find(note => note.isDrum && String(note.drumTrack) === track && note.startColumnIndex === column);
+        const cy = drumTop + (row + 0.5) * drumRowHeight;
         const start = x(column), w = x(column + 1) - start;
         if (!hit) { music.push(el('circle', { cx: start + w / 2, cy, r: 1, fill: '#ced4da' })); continue; }
         const centers = hit.drumSubdivision === 'double' ? [0.25, 0.75] : hit.drumSubdivision === 'secondOnly' ? [0.75] : [0.5];
         for (const fraction of centers) {
           const cx = start + w * fraction;
           const radius = Math.min(drumRowHeight, w / (hit.drumSubdivision && hit.drumSubdivision !== 'single' ? 2 : 1)) * 0.4;
-          const sides = track === 0 ? 3 : track === 1 ? 4 : 5;
+          const sides = drumRowOrder.indexOf(track) + 3;
           const points = Array.from({ length: sides }, (_, i) => `${cx + radius * Math.cos(i * Math.PI * 2 / sides - Math.PI / 2)},${cy + radius * Math.sin(i * Math.PI * 2 / sides - Math.PI / 2)}`).join(' ');
           music.push(el('polygon', { points, fill: color(hit.color) }));
         }

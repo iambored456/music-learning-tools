@@ -378,11 +378,12 @@
   }
 
   function openSixteenthStampTab(): void {
-    const rhythmTabButton = document.querySelector<HTMLButtonElement>('[data-tab="rhythm"]');
+    const rhythmTabButton = document.querySelector<HTMLButtonElement>('[data-tab="rhythm"]:not([data-limited-hidden])');
+    const sixteenthTabButton = document.querySelector<HTMLButtonElement>('[data-rhythm-stamp-tab="sixteenth"]:not([data-limited-hidden])');
+    if (!rhythmTabButton || !sixteenthTabButton) { return; }
     if (rhythmTabButton && !rhythmTabButton.classList.contains('active')) {
       rhythmTabButton.click();
     }
-    const sixteenthTabButton = document.querySelector<HTMLButtonElement>('[data-rhythm-stamp-tab="sixteenth"]');
     if (sixteenthTabButton && !sixteenthTabButton.classList.contains('active')) {
       sixteenthTabButton.click();
     }
@@ -605,7 +606,7 @@
     clefRangeController.init();
 
     // --- Note Click Listeners ---
-    const allNotes = document.querySelectorAll<HTMLElement>('.note');
+    const allNotes = document.querySelectorAll<HTMLElement>('.note:not([data-limited-hidden])');
     allNotes.forEach(note => {
       note.addEventListener('click', () => {
         const noteType = note.dataset['type'] as 'circle' | 'oval' | 'diamond' | undefined;
@@ -630,7 +631,7 @@
     document.getElementById('select-tool-button')?.addEventListener('click', () => store.setSelectedTool('select'));
 
     // Marker shortcut
-    const markerShortcutBtn = document.getElementById('marker-shortcut-button');
+    const markerShortcutBtn = document.querySelector('#marker-shortcut-button:not([data-limited-hidden])');
     if (markerShortcutBtn) {
       markerShortcutBtn.addEventListener('click', () => {
         document.querySelector<HTMLButtonElement>('[data-tab="pitch"]')?.click();

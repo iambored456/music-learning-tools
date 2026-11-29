@@ -6,6 +6,7 @@ import { snapshotPrintScore, buildScoreScene } from './scoreScene.ts';
 import { layoutPrintPages, PRINT_MARGIN } from './pageLayout.ts';
 import { BASE_ABSTRACT_UNIT, GRID_WIDTH_RATIO } from '../../core/constants.ts';
 import { svgLine, svgRect } from './svg.ts';
+import { createPitchLegendPalette } from '../../utils/pitchLegendPalette.ts';
 
 function score(bars = 8): AppState {
   const state = getInitialState();
@@ -19,6 +20,31 @@ function score(bars = 8): AppState {
 const settings = (state: AppState): PrintOptions => ({ ...state.printOptions, barsPerLine: 4 });
 
 describe('prepared score pages', () => {
+  it('prints the custom spiral and mirrors its unlabeled gamut ends', () => {
+    const state = score();
+    const bottomRow = state.fullRowData.length - 1;
+    const options = {
+      ...settings(state), colorMode: 'color', topRow: 0, bottomRow, includeButtonGrid: false, includeDrums: false
+    } as const;
+    const palette = createPitchLegendPalette({ minLightness: 0.350, maxLightness: 0.900, perHueMaxChroma: true });
+    const scene = buildScoreScene(snapshotPrintScore(state), options, palette);
+    const half = BASE_ABSTRACT_UNIT / 2;
+    const width = scene.legendWidth / 2;
+    const bottom = (bottomRow + 1) * half;
+
+    expect(scene.leftLegend).toContain(svgRect(0, 0, width, half, '#ffc6bc'));
+    expect(scene.rightLegend).toContain(svgRect(width, 0, width, half, '#ffc6bc'));
+    expect(scene.leftLegend).toContain(svgRect(width, bottom, width, half, '#002033'));
+    expect(scene.rightLegend).toContain(svgRect(0, bottom, width, half, '#002033'));
+    expect(scene.leftLegend).toContain('fill="#ffbed1"');
+    expect(scene.leftLegend).toContain('fill="#0d0066"');
+    expect(scene.leftLegend.match(/<text /g)).toHaveLength(state.fullRowData.length);
+
+    const monochrome = buildScoreScene(snapshotPrintScore(state), { ...options, colorMode: 'bw' }, palette);
+    expect(monochrome.leftLegend).not.toContain('fill="#ffc6bc"');
+    expect(monochrome.leftLegend).not.toContain('fill="#002033"');
+  });
+
   it('prints each tonic-relative pattern from its mapped column through the next tonic', () => {
     const state = score(4);
     const sign = (uuid: string, pitch: string, preMacrobeatIndex: number, tonicNumber: number) => {

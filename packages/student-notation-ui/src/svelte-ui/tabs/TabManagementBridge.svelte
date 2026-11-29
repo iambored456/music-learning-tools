@@ -54,8 +54,8 @@
       generalPanel.classList.remove('rhythm-stamp-tab-panel', 'active');
       generalPanel.classList.add('rhythm-general-panel');
       rhythmPanel.insertBefore(generalPanel, stampTabs);
-      if (tempoPanel && tempoPanel.parentElement !== generalPanel) {
-        generalPanel.appendChild(tempoPanel);
+      if (tempoPanel && generalPanel.firstElementChild !== tempoPanel) {
+        generalPanel.prepend(tempoPanel);
       }
     }
   }

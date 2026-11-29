@@ -49,7 +49,7 @@
     --toolbar-icon-enabled: #000000;
     position: relative;
     display: grid;
-    grid-template-columns: repeat(5, minmax(0, 1fr)) minmax(0, 0.7fr);
+    grid-template-columns: repeat(6, minmax(0, 1fr));
     grid-template-rows: repeat(5, minmax(0, 1fr));
     gap: clamp(var(--space-010), 0.75dvh, var(--space-025));
     height: 100%;
@@ -87,11 +87,14 @@
 
 /* Ensure all grid children fill their cells uniformly */
 .primary-toolbar-grid-5x5 > .channel-volume-controls {
+    --channel-volume-gap: 2px;
     grid-column: 6;
     grid-row: 1 / span 4;
     display: grid;
     grid-template-rows: repeat(4, minmax(0, 1fr));
-    gap: inherit;
+    container-type: size;
+    height: auto;
+    row-gap: var(--channel-volume-gap);
     place-items: center;
 }
 
@@ -150,6 +153,13 @@
     align-items: center;
     justify-content: center;
     position: relative;
+    container-type: size;
+    height: auto;
+}
+
+#volume-icon-button.volume-wave-button {
+    inline-size: min(100cqi, 100cqb);
+    block-size: auto;
 }
 
 /* Note styling for flat grid structure */

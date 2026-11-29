@@ -200,6 +200,15 @@ export function createNoteActions(callbacks: NoteActionCallbacks = {}) {
       return noteWithId;
     },
 
+    setNoteDuration(this: Store, note: PlacedNote, shape: PlacedNote['shape'], end: CanvasSpaceColumn): void {
+      if (note.shape === shape && note.endColumnIndex === end) return;
+      note.shape = shape;
+      note.endColumnIndex = end;
+      if (shape === 'diamond') note.durationMicrobeats = 0.5;
+      else delete note.durationMicrobeats;
+      this.emit('notesChanged');
+    },
+
     updateNoteTail(this: Store, note: PlacedNote, newEndColumn: CanvasSpaceColumn): void {
       if (note.shape === 'diamond' && !note.isDrum) return;
       let nextEnd = newEndColumn;

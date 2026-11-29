@@ -12,7 +12,7 @@
   function handleNotationChange(enabled: boolean) {
     if (exerciseId) {
       preferencesStore.setExerciseNotationNotes(exerciseId, enabled);
-      highwayState.setSquareGridEnabled(enabled);
+      if (!overdubExerciseState.usesLockedSquareGrid) highwayState.setSquareGridEnabled(enabled);
     } else preferencesStore.setStudentNotationNotes(enabled);
   }
 

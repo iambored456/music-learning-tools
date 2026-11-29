@@ -24,6 +24,8 @@
   <button class="sidebar-visibility-button" id="hide-rightlegend-toggle" type="button" aria-pressed="false">Hide Right Legend</button>
 </div>
 </div>
+<div class="sidebar-container" data-svelte-component="pitch-colours"></div>
+<div class="sidebar-container" data-svelte-component="limited-app-link"></div>
 <div class="sidebar-container">
 <h4 class="sidebar-section-header">Handoff</h4>
 <button class="sidebar-button" id="take-to-singing-trainer-button" title="Take to Singing Trainer">
@@ -67,7 +69,7 @@
             <!-- Row 1: settings, volume, blue notes -->
             <button class="toolkit-icon-button" id="settings-button" title="Settings"><img src="assets/icons/settings.svg" alt="Settings"></button>
             <div id="volume-control-wrapper">
-                <button class="toolkit-icon-button" id="volume-icon-button" aria-label="Volume" title="Volume"><img src="assets/icons/volume.svg" alt="Volume"></button>
+                <button class="toolkit-icon-button volume-wave-button" id="volume-icon-button" aria-label="Volume" title="Volume"><img class="volume-wave-icon" src="assets/icons/volume.svg" alt="Volume"></button>
                 <div id="volume-popup">
                     <input type="range" id="vertical-volume-slider" orient="vertical" min="0" max="100" value="70" step="1" />
                 </div>
@@ -266,55 +268,6 @@
             <div class="tab-panel" id="pitch-panel">
                 <div class="control-section pitch-tabs-container">
                     <div class="pitch-tab-content">
-                        <div class="pitch-tab-panel active" id="range-panel">
-                            <div class="range-content-box">
-                                <div class="range-layout">
-                                   <div class="range-panel-section wheels-section">
-                                       <!-- <h4 class="panel-section-title">Select Range</h4> -->
-                                       <div class="clef-wheels-wrapper">
-                                           <div class="clef-picker-column">
-                                               <div class="clef-wheel" id="clef-top-wheel" tabindex="0" aria-label="Select top note">
-                                                   <div class="clef-wheel-viewport">
-                                                       <div class="clef-wheel-options"></div>
-                                                   </div>
-                                                   <div class="clef-wheel-overlay"></div>
-                                               </div>
-                                           </div>
-                                           <div class="clef-picker-column">
-                                               <div class="clef-wheel" id="clef-bottom-wheel" tabindex="0" aria-label="Select bottom note">
-                                                   <div class="clef-wheel-viewport">
-                                                       <div class="clef-wheel-options"></div>
-                                                   </div>
-                                                   <div class="clef-wheel-overlay"></div>
-                                               </div>
-                                           </div>
-                                       </div>
-                                   </div>
-                                   <div class="range-panel-section presets-section">
-                                       <!-- <h4 class="panel-section-title">Presets</h4> -->
-                                       <div class="clef-presets-column">
-                                            <div class="clef-preset-buttons">
-                                                <button class="toolkit-button clef-preset-button" id="clef-full-range-button" type="button">
-                                                    Full Range
-                                                </button>
-                                                <button class="toolkit-button clef-preset-button" id="clef-grandstaff-button" type="button">
-                                                    Grand Staff
-                                                </button>
-                                                <button class="toolkit-button clef-preset-button" id="clef-treble-button" type="button">
-                                                    Treble Clef
-                                                </button>
-                                                <button class="toolkit-button clef-preset-button" id="clef-alto-button" type="button">
-                                                    Alto Clef
-                                                </button>
-                                                <button class="toolkit-button clef-preset-button" id="clef-bass-button" type="button">
-                                                    Bass Clef
-                                                </button>
-                                           </div>
-                                       </div>
-                                   </div>
-                                </div>
-                        </div>
-                    </div>
                         <div class="pitch-tab-panel" id="mode-panel">
                             <div class="range-content-box">
                                 <div class="range-layout">
@@ -372,96 +325,6 @@
                                 </div>
                             </div>
                         </div>
-                        <div class="pitch-tab-panel" id="chords-panel">
-            <div class="chords-content-box">
-                <div class="chords-layout">
-                    <div class="chords-panel-section intervals-grid-section">
-                        <h4 class="panel-section-title">Intervals</h4>
-                        <div class="intervals-grid-column">
-                            <div class="harmony-preset-grid intervals-4x4-grid">
-                                <button class="harmony-preset-button">M6</button>
-                                <button class="harmony-preset-button">A6</button>
-                                <button class="harmony-preset-button">m7</button>
-                                <button class="harmony-preset-button">M7</button>
-                                <button class="harmony-preset-button">d5</button>
-                                <button class="harmony-preset-button">P5</button>
-                                <button class="harmony-preset-button">A5</button>
-                                <button class="harmony-preset-button">m6</button>
-                                <button class="harmony-preset-button">m3</button>
-                                <button class="harmony-preset-button">M3</button>
-                                <button class="harmony-preset-button">P4</button>
-                                <button class="harmony-preset-button">A4</button>
-                                <button class="harmony-preset-button">U</button>
-                                <button class="harmony-preset-button">m2</button>
-                                <button class="harmony-preset-button">M2</button>
-                                <button class="harmony-preset-button">A2</button>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="chords-panel-section unified-position-section">
-                        <h4 class="panel-section-title">Position</h4>
-                        <div class="unified-position-column">
-                            <div class="unified-position-toggle" id="unified-position-toggle">
-                                <div class="left-labels">
-                                    <span class="state-label" data-step="0">Asc.</span>
-                                    <span class="state-label" data-step="1">Desc.</span>
-                                </div>
-                                <div class="toggle-track">
-                                    <div class="unified-slider"></div>
-                                </div>
-                                <div class="right-labels">
-                                    <span class="state-label" data-step="0">Root</span>
-                                    <span class="state-label" data-step="1">1st</span>
-                                    <span class="state-label" data-step="2">2nd</span>
-                                    <span class="state-label" data-step="3">3rd</span>
-                                    <span class="state-label" data-step="4">4th</span>
-                                    <span class="state-label" data-step="5">5th</span>
-                                </div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="chords-panel-section chords-grid-section">
-                        <h4 class="panel-section-title">Chords</h4>
-                        <div class="chords-grid-column">
-                            <div class="harmony-preset-grid chords-grid chords-grid-8col" id="chords-preset-grid">
-                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5P&quot;]" title="Major triad"><span class="chord-symbol"><span class="chord-symbol-root">X</span></span></button>
-                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3m&quot;, &quot;5P&quot;]" title="Minor triad"><span class="chord-symbol"><span class="chord-symbol-root">x</span></span></button>
-                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3m&quot;, &quot;5d&quot;]" title="Diminished triad"><span class="chord-symbol"><span class="chord-symbol-root">x</span><sup>o</sup></span></button>
-                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;6m&quot;]" title="Augmented triad"><span class="chord-symbol"><span class="chord-symbol-root">X+</span></span></button>
-                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;2M&quot;, &quot;5P&quot;]" title="Suspended 2"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>sus2</sup></span></button>
-                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;4P&quot;, &quot;5P&quot;]" title="Suspended 4"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>sus4</sup></span></button>
-                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5P&quot;, &quot;7m&quot;]" title="Dominant 7"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>7</sup></span></button>
-                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3m&quot;, &quot;5P&quot;, &quot;7m&quot;]" title="Minor 7"><span class="chord-symbol"><span class="chord-symbol-root">x</span><sup>7</sup></span></button>
-                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5P&quot;, &quot;7M&quot;]" title="Major 7"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>maj7</sup></span></button>
-                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3m&quot;, &quot;5P&quot;, &quot;7M&quot;]" title="Minor-major 7"><span class="chord-symbol"><span class="chord-symbol-root">x</span><sup>maj7</sup></span></button>
-                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3m&quot;, &quot;5d&quot;, &quot;7m&quot;]" title="Half-diminished 7"><span class="chord-symbol"><span class="chord-symbol-root">x</span><sup>∅7</sup></span></button>
-                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3m&quot;, &quot;5d&quot;, &quot;6M&quot;]" title="Fully diminished 7"><span class="chord-symbol"><span class="chord-symbol-root">x</span><sup>o7</sup></span></button>
-                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5P&quot;, &quot;6M&quot;]" title="Major 6"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>6</sup></span></button>
-                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3m&quot;, &quot;5P&quot;, &quot;6M&quot;]" title="Minor 6"><span class="chord-symbol"><span class="chord-symbol-root">x</span><sup>6</sup></span></button>
-                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5P&quot;, &quot;7m&quot;, &quot;9M&quot;]" title="Dominant 9"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>9</sup></span></button>
-                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3m&quot;, &quot;5P&quot;, &quot;7m&quot;, &quot;9M&quot;]" title="Minor 9"><span class="chord-symbol"><span class="chord-symbol-root">x</span><sup>9</sup></span></button>
-                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5P&quot;, &quot;6M&quot;, &quot;9M&quot;]" title="Major 6/9"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>6/9</sup></span></button>
-                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5P&quot;, &quot;7M&quot;, &quot;9M&quot;]" title="Major 9"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>maj9</sup></span></button>
-                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5P&quot;, &quot;9M&quot;]" title="Major add 9"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>add9</sup></span></button>
-                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3m&quot;, &quot;5P&quot;, &quot;9M&quot;]" title="Minor add 9"><span class="chord-symbol"><span class="chord-symbol-root">x</span><sup>add9</sup></span></button>
-                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5P&quot;, &quot;7m&quot;, &quot;9M&quot;, &quot;11P&quot;]" title="Dominant 11"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>11</sup></span></button>
-                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3m&quot;, &quot;5P&quot;, &quot;7m&quot;, &quot;9M&quot;, &quot;11P&quot;]" title="Minor 11"><span class="chord-symbol"><span class="chord-symbol-root">x</span><sup>11</sup></span></button>
-                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5P&quot;, &quot;7m&quot;, &quot;9M&quot;, &quot;13M&quot;]" title="Dominant 13"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>13</sup></span></button>
-                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5P&quot;, &quot;7M&quot;, &quot;9M&quot;, &quot;11A&quot;]" title="Major 7 sharp 11 (Lydian)"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>maj7♯11</sup></span></button>
-                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5A&quot;, &quot;7m&quot;]" title="Dominant 7 sharp 5"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>7♯5</sup></span></button>
-                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5A&quot;, &quot;7M&quot;]" title="Major 7 sharp 5"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>maj7♯5</sup></span></button>
-                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5P&quot;, &quot;7m&quot;, &quot;9A&quot;]" title="Dominant 7 sharp 9"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>7♯9</sup></span></button>
-                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5P&quot;, &quot;7M&quot;, &quot;9M&quot;, &quot;11P&quot;, &quot;13M&quot;]" title="Major 13"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>maj13</sup></span></button>
-                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5P&quot;, &quot;7M&quot;, &quot;9M&quot;, &quot;11A&quot;, &quot;13M&quot;]" title="Major 13 sharp 11"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>maj13♯11</sup></span></button>
-                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3m&quot;, &quot;5P&quot;, &quot;7m&quot;, &quot;9M&quot;, &quot;11P&quot;, &quot;13M&quot;]" title="Minor 13"><span class="chord-symbol"><span class="chord-symbol-root">x</span><sup>13</sup></span></button>
-                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5P&quot;, &quot;7m&quot;, &quot;9m&quot;, &quot;13M&quot;]" title="Dominant 13 flat 9"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>13♭9</sup></span></button>
-                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5P&quot;, &quot;7m&quot;, &quot;9m&quot;]" title="Dominant 7 flat 9"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>7♭9</sup></span></button>
-                            </div>
-                        </div>
-                    </div>
-                </div>
-            </div>
-        </div>
                         <div class="pitch-tab-panel" id="draw-panel">
                             <div class="draw-content-box">
                                 <div class="draw-layout-grid">
@@ -628,6 +491,145 @@
                                 </div>
                             </div>
                         </div>
+                        <div class="pitch-tab-panel active" id="range-panel">
+                            <div class="range-content-box">
+                                <div class="range-layout">
+                                   <div class="range-panel-section wheels-section">
+                                       <!-- <h4 class="panel-section-title">Select Range</h4> -->
+                                       <div class="clef-wheels-wrapper">
+                                           <div class="clef-picker-column">
+                                               <div class="clef-wheel" id="clef-top-wheel" tabindex="0" aria-label="Select top note">
+                                                   <div class="clef-wheel-viewport">
+                                                       <div class="clef-wheel-options"></div>
+                                                   </div>
+                                                   <div class="clef-wheel-overlay"></div>
+                                               </div>
+                                           </div>
+                                           <div class="clef-picker-column">
+                                               <div class="clef-wheel" id="clef-bottom-wheel" tabindex="0" aria-label="Select bottom note">
+                                                   <div class="clef-wheel-viewport">
+                                                       <div class="clef-wheel-options"></div>
+                                                   </div>
+                                                   <div class="clef-wheel-overlay"></div>
+                                               </div>
+                                           </div>
+                                       </div>
+                                   </div>
+                                   <div class="range-panel-section presets-section">
+                                       <!-- <h4 class="panel-section-title">Presets</h4> -->
+                                       <div class="clef-presets-column">
+                                            <div class="clef-preset-buttons">
+                                                <button class="toolkit-button clef-preset-button" id="clef-full-range-button" type="button">
+                                                    Full Range
+                                                </button>
+                                                <button class="toolkit-button clef-preset-button" id="clef-grandstaff-button" type="button">
+                                                    Grand Staff
+                                                </button>
+                                                <button class="toolkit-button clef-preset-button" id="clef-treble-button" type="button">
+                                                    Treble Clef
+                                                </button>
+                                                <button class="toolkit-button clef-preset-button" id="clef-alto-button" type="button">
+                                                    Alto Clef
+                                                </button>
+                                                <button class="toolkit-button clef-preset-button" id="clef-bass-button" type="button">
+                                                    Bass Clef
+                                                </button>
+                                           </div>
+                                       </div>
+                                   </div>
+                                </div>
+                        </div>
+                    </div>
+                        <div class="pitch-tab-panel" id="chords-panel">
+            <div class="chords-content-box">
+                <div class="chords-layout">
+                    <div class="chords-panel-section intervals-grid-section">
+                        <h4 class="panel-section-title">Intervals</h4>
+                        <div class="intervals-grid-column">
+                            <div class="harmony-preset-grid intervals-4x4-grid">
+                                <button class="harmony-preset-button">M6</button>
+                                <button class="harmony-preset-button">A6</button>
+                                <button class="harmony-preset-button">m7</button>
+                                <button class="harmony-preset-button">M7</button>
+                                <button class="harmony-preset-button">d5</button>
+                                <button class="harmony-preset-button">P5</button>
+                                <button class="harmony-preset-button">A5</button>
+                                <button class="harmony-preset-button">m6</button>
+                                <button class="harmony-preset-button">m3</button>
+                                <button class="harmony-preset-button">M3</button>
+                                <button class="harmony-preset-button">P4</button>
+                                <button class="harmony-preset-button">A4</button>
+                                <button class="harmony-preset-button">U</button>
+                                <button class="harmony-preset-button">m2</button>
+                                <button class="harmony-preset-button">M2</button>
+                                <button class="harmony-preset-button">A2</button>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="chords-panel-section unified-position-section">
+                        <h4 class="panel-section-title">Position</h4>
+                        <div class="unified-position-column">
+                            <div class="unified-position-toggle" id="unified-position-toggle">
+                                <div class="left-labels">
+                                    <span class="state-label" data-step="0">Asc.</span>
+                                    <span class="state-label" data-step="1">Desc.</span>
+                                </div>
+                                <div class="toggle-track">
+                                    <div class="unified-slider"></div>
+                                </div>
+                                <div class="right-labels">
+                                    <span class="state-label" data-step="0">Root</span>
+                                    <span class="state-label" data-step="1">1st</span>
+                                    <span class="state-label" data-step="2">2nd</span>
+                                    <span class="state-label" data-step="3">3rd</span>
+                                    <span class="state-label" data-step="4">4th</span>
+                                    <span class="state-label" data-step="5">5th</span>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="chords-panel-section chords-grid-section">
+                        <h4 class="panel-section-title">Chords</h4>
+                        <div class="chords-grid-column">
+                            <div class="harmony-preset-grid chords-grid chords-grid-8col" id="chords-preset-grid">
+                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5P&quot;]" title="Major triad"><span class="chord-symbol"><span class="chord-symbol-root">X</span></span></button>
+                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3m&quot;, &quot;5P&quot;]" title="Minor triad"><span class="chord-symbol"><span class="chord-symbol-root">x</span></span></button>
+                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3m&quot;, &quot;5d&quot;]" title="Diminished triad"><span class="chord-symbol"><span class="chord-symbol-root">x</span><sup>o</sup></span></button>
+                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;6m&quot;]" title="Augmented triad"><span class="chord-symbol"><span class="chord-symbol-root">X+</span></span></button>
+                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;2M&quot;, &quot;5P&quot;]" title="Suspended 2"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>sus2</sup></span></button>
+                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;4P&quot;, &quot;5P&quot;]" title="Suspended 4"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>sus4</sup></span></button>
+                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5P&quot;, &quot;7m&quot;]" title="Dominant 7"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>7</sup></span></button>
+                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3m&quot;, &quot;5P&quot;, &quot;7m&quot;]" title="Minor 7"><span class="chord-symbol"><span class="chord-symbol-root">x</span><sup>7</sup></span></button>
+                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5P&quot;, &quot;7M&quot;]" title="Major 7"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>maj7</sup></span></button>
+                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3m&quot;, &quot;5P&quot;, &quot;7M&quot;]" title="Minor-major 7"><span class="chord-symbol"><span class="chord-symbol-root">x</span><sup>maj7</sup></span></button>
+                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3m&quot;, &quot;5d&quot;, &quot;7m&quot;]" title="Half-diminished 7"><span class="chord-symbol"><span class="chord-symbol-root">x</span><sup>∅7</sup></span></button>
+                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3m&quot;, &quot;5d&quot;, &quot;6M&quot;]" title="Fully diminished 7"><span class="chord-symbol"><span class="chord-symbol-root">x</span><sup>o7</sup></span></button>
+                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5P&quot;, &quot;6M&quot;]" title="Major 6"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>6</sup></span></button>
+                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3m&quot;, &quot;5P&quot;, &quot;6M&quot;]" title="Minor 6"><span class="chord-symbol"><span class="chord-symbol-root">x</span><sup>6</sup></span></button>
+                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5P&quot;, &quot;7m&quot;, &quot;9M&quot;]" title="Dominant 9"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>9</sup></span></button>
+                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3m&quot;, &quot;5P&quot;, &quot;7m&quot;, &quot;9M&quot;]" title="Minor 9"><span class="chord-symbol"><span class="chord-symbol-root">x</span><sup>9</sup></span></button>
+                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5P&quot;, &quot;6M&quot;, &quot;9M&quot;]" title="Major 6/9"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>6/9</sup></span></button>
+                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5P&quot;, &quot;7M&quot;, &quot;9M&quot;]" title="Major 9"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>maj9</sup></span></button>
+                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5P&quot;, &quot;9M&quot;]" title="Major add 9"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>add9</sup></span></button>
+                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3m&quot;, &quot;5P&quot;, &quot;9M&quot;]" title="Minor add 9"><span class="chord-symbol"><span class="chord-symbol-root">x</span><sup>add9</sup></span></button>
+                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5P&quot;, &quot;7m&quot;, &quot;9M&quot;, &quot;11P&quot;]" title="Dominant 11"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>11</sup></span></button>
+                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3m&quot;, &quot;5P&quot;, &quot;7m&quot;, &quot;9M&quot;, &quot;11P&quot;]" title="Minor 11"><span class="chord-symbol"><span class="chord-symbol-root">x</span><sup>11</sup></span></button>
+                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5P&quot;, &quot;7m&quot;, &quot;9M&quot;, &quot;13M&quot;]" title="Dominant 13"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>13</sup></span></button>
+                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5P&quot;, &quot;7M&quot;, &quot;9M&quot;, &quot;11A&quot;]" title="Major 7 sharp 11 (Lydian)"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>maj7♯11</sup></span></button>
+                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5A&quot;, &quot;7m&quot;]" title="Dominant 7 sharp 5"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>7♯5</sup></span></button>
+                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5A&quot;, &quot;7M&quot;]" title="Major 7 sharp 5"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>maj7♯5</sup></span></button>
+                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5P&quot;, &quot;7m&quot;, &quot;9A&quot;]" title="Dominant 7 sharp 9"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>7♯9</sup></span></button>
+                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5P&quot;, &quot;7M&quot;, &quot;9M&quot;, &quot;11P&quot;, &quot;13M&quot;]" title="Major 13"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>maj13</sup></span></button>
+                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5P&quot;, &quot;7M&quot;, &quot;9M&quot;, &quot;11A&quot;, &quot;13M&quot;]" title="Major 13 sharp 11"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>maj13♯11</sup></span></button>
+                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3m&quot;, &quot;5P&quot;, &quot;7m&quot;, &quot;9M&quot;, &quot;11P&quot;, &quot;13M&quot;]" title="Minor 13"><span class="chord-symbol"><span class="chord-symbol-root">x</span><sup>13</sup></span></button>
+                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5P&quot;, &quot;7m&quot;, &quot;9m&quot;, &quot;13M&quot;]" title="Dominant 13 flat 9"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>13♭9</sup></span></button>
+                                <button class="harmony-preset-button" data-chord-intervals="[&quot;1P&quot;, &quot;3M&quot;, &quot;5P&quot;, &quot;7m&quot;, &quot;9m&quot;]" title="Dominant 7 flat 9"><span class="chord-symbol"><span class="chord-symbol-root">X</span><sup>7♭9</sup></span></button>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
                     </div>
                 </div>
             </div>

@@ -33,7 +33,7 @@
   }
 
   function getMainTabButtons(): HTMLButtonElement[] {
-    return Array.from(document.querySelectorAll<HTMLButtonElement>('.tab-sidebar .tab-button[data-tab]'));
+    return Array.from(document.querySelectorAll<HTMLButtonElement>('.tab-sidebar .tab-button[data-tab]:not([data-limited-hidden])'));
   }
 
   function getActiveMainTab(tabs = getMainTabButtons()): HTMLButtonElement | null {

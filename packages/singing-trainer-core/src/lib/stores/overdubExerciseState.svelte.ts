@@ -86,7 +86,6 @@ const DEFAULT_SYNTH_PAN = 0;
 const DEFAULT_EXERCISE_RANGE_PADDING_SEMITONES = 2;
 const AMAZING_GRACE_EXERCISE_ID = 'exercise-amazing-grace';
 const AMAZING_GRACE_RANGE_PADDING_SEMITONES = 1;
-const AMAZING_GRACE_START_ZOOM_RATIO = 3.5;
 
 function clampNumber(value: number, min: number, max: number): number {
   return Math.min(max, Math.max(min, value));
@@ -211,18 +210,6 @@ function createOverdubExerciseState() {
       paddingBeforeMs: boundaryPaddingMs,
       paddingAfterMs: boundaryPaddingMs,
     });
-  }
-
-  function applyPreferredStartZoomIfNeeded() {
-    if (state.exerciseId !== AMAZING_GRACE_EXERCISE_ID) return;
-    const timelineDurationMs = Math.max(1, Math.round(highwayState.state.timelineDurationMs));
-    const preferredViewDurationMs = Math.max(
-      1,
-      Math.round(timelineDurationMs / AMAZING_GRACE_START_ZOOM_RATIO),
-    );
-    // Keep the first note aligned at playback start by anchoring zoom to timeline start.
-    highwayState.setTimelineViewDurationMs(preferredViewDurationMs, 0);
-    highwayState.setTimelineViewStartMs(0);
   }
 
   function syncScaleDegreeLabels() {
@@ -351,6 +338,10 @@ function createOverdubExerciseState() {
 
     get isStandaloneExercise(): boolean {
       return isStandaloneExerciseTemplate();
+    },
+
+    get usesLockedSquareGrid(): boolean {
+      return state.isActive && (state.template?.category === 'exercises' || isWorkshopTemplate());
     },
 
     /**
@@ -598,7 +589,6 @@ function createOverdubExerciseState() {
         highwayState.setWaitForInput(state.waitForInputEnabled);
         setHighwayTargetNotes();
         restoreExerciseRangeView();
-        applyPreferredStartZoomIfNeeded();
         highwayState.setTempoBpm(tempoBpm);
         highwayState.setLeadInBeats(leadInBeats);
 

@@ -214,13 +214,6 @@ body.sidebar-open #sidebar {
   border-color: var(--c-border-strong);
 }
 
-.sidebar-visibility-button.active,
-.sidebar-visibility-button.active:hover,
-.sidebar-visibility-button.active:focus-visible {
-  background-color: var(--c-accent-neutral-light);
-  border-color: var(--c-accent-neutral);
-}
-
 .sidebar-visibility-button img {
   width: 20px;
   height: 20px;

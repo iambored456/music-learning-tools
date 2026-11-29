@@ -16,6 +16,7 @@ import CanvasContextService from '@services/canvasContextService.ts';
 import type { AppState, PlacedNote, TonicSign } from '@mlt/types';
 import { getMacrobeatInfo } from '@state/selectors.ts';
 import { drawPulsingColumnHighlight } from '@utils/pulsingPlayhead.ts';
+import { limitedAppOptions } from '@/core/limitedAppLink.ts';
 
 const isDev = import.meta.env.DEV;
 
@@ -88,8 +89,8 @@ export function drawPitchGrid(ctx: CanvasRenderingContext2D, options: PitchGridR
   const paddedEndRow = Math.min(maxRowIndex, endRow + 1);
   const extraStartRow = findRenderableRow(fullOptions.fullRowData, paddedStartRow - 1, -1);
   const extraEndRow = findRenderableRow(fullOptions.fullRowData, paddedEndRow + 1, 1);
-  const renderStartRow = extraStartRow ?? paddedStartRow;
-  const renderEndRow = extraEndRow ?? paddedEndRow;
+  const renderStartRow = limitedAppOptions?.pitchRange ? startRow : (extraStartRow ?? paddedStartRow);
+  const renderEndRow = limitedAppOptions?.pitchRange ? endRow : (extraEndRow ?? paddedEndRow);
 
   const canvasHeight = getLogicalCanvasHeight(ctx.canvas);
   // NOTE ABOUT VERTICAL VIRTUALIZATION

@@ -153,7 +153,7 @@
 }
 
 #rhythm-panel.rhythm-combined-content > .rhythm-general-panel {
-    grid-template-columns: max-content auto;
+    grid-template-columns: auto max-content;
     gap: 0;
     box-sizing: border-box;
     background-color: var(--c-surface);
@@ -226,32 +226,27 @@
     width: 100%;
 }
 
-#rhythm-panel.rhythm-combined-content .rhythm-tempo-container,
-#rhythm-panel.rhythm-combined-content > .rhythm-stamp-tabs-container {
+#rhythm-panel.rhythm-combined-content .rhythm-tempo-container {
     position: relative;
-    margin-left: var(--space-025);
-    padding-left: var(--space-025);
+    margin-inline-end: var(--space-025);
+    padding-inline-end: var(--space-025);
 }
 
-#rhythm-panel.rhythm-combined-content .rhythm-tempo-container::before,
-#rhythm-panel.rhythm-combined-content > .rhythm-stamp-tabs-container::before {
+#rhythm-panel.rhythm-combined-content .rhythm-tempo-container::before {
     content: '';
     position: absolute;
     top: var(--space-025);
     bottom: var(--space-025);
-    left: 0;
+    inset-inline-end: 0;
     width: 1px;
     background-color: var(--c-border-strong);
     pointer-events: none;
 }
 
 #rhythm-panel.rhythm-combined-content > .rhythm-stamp-tabs-container {
+    position: relative;
     margin-left: 0;
     padding-left: 0;
-}
-
-#rhythm-panel.rhythm-combined-content > .rhythm-stamp-tabs-container::before {
-    display: none;
 }
 
 #rhythm-panel.rhythm-combined-content .tempo-content-box,

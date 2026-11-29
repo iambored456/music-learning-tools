@@ -2,6 +2,7 @@ import {
   getSavedPresetTab,
   saveCurrentPresetTab
 } from '@utils/tabPersistence.ts';
+import { isTabToolEnabled, limitedAppOptions } from '@/core/limitedAppLink.ts';
 
 interface PresetTabStateOptions {
   afterActivate?: (tabId: string) => void;
@@ -14,13 +15,13 @@ function syncFilterContainerVisibility(tabId: string): void {
     return;
   }
 
-  filterContainer.style.display = tabId === 'effects' ? 'none' : '';
+  filterContainer.style.display = tabId === 'effects' && isTabToolEnabled('tone') ? 'none' : '';
 }
 
 function activatePresetTab(tabId: string): string | null {
   const targetButton = document.querySelector<HTMLElement>(`[data-preset-tab="${tabId}"]`);
   const targetPanel = document.getElementById(`${tabId}-panel`);
-  if (!targetButton || targetButton.hasAttribute('disabled') || !targetPanel) {
+  if (!targetButton || targetButton.hasAttribute('disabled') || targetButton.hasAttribute('data-limited-hidden') || !targetPanel) {
     return null;
   }
 
@@ -36,7 +37,8 @@ function activatePresetTab(tabId: string): string | null {
 
 export function restoreSavedPresetTabSelection(options: PresetTabStateOptions = {}): void {
   const savedTab = getSavedPresetTab();
-  const activeTab = activatePresetTab(savedTab);
+  const fallback = limitedAppOptions ? (isTabToolEnabled('tone') ? 'presets' : 'effects') : null;
+  const activeTab = activatePresetTab(savedTab) ?? (fallback ? activatePresetTab(fallback) : null);
   if (!activeTab) {
     options.onMissingTab?.(savedTab);
     return;
@@ -62,7 +64,7 @@ export function bindPresetTabButtons(
         return;
       }
 
-      saveCurrentPresetTab(activeTab);
+      if (!limitedAppOptions) { saveCurrentPresetTab(activeTab); }
       options.afterActivate?.(activeTab);
     };
 

@@ -2,6 +2,7 @@ import {
   getSavedTab,
   saveCurrentTab
 } from '@utils/tabPersistence.ts';
+import { enabledMainTabs, limitedAppOptions, type MainTab } from '@/core/limitedAppLink.ts';
 
 interface MainTabStateOptions {
   initializeTempoSlider: (delayMs: number) => void;
@@ -12,6 +13,7 @@ interface MainTabStateOptions {
 }
 
 function activateMainTab(tabId: string, options: Pick<MainTabStateOptions, 'stabilizeMainTabButtonWidths'>): string | null {
+  if (limitedAppOptions && !enabledMainTabs.includes(tabId as MainTab)) { return null; }
   const targetButton = document.querySelector<HTMLElement>(`[data-tab="${tabId}"]`);
   const targetPanel = document.getElementById(`${tabId}-panel`);
   if (!targetButton || !targetPanel) {
@@ -34,10 +36,11 @@ export function shouldRestoreNoteBank(previousTab: string | null, nextTab: strin
 
 export function restoreSavedMainTabSelection(options: MainTabStateOptions): void {
   const savedTab = getSavedTab();
-  const activeTab = activateMainTab(savedTab, options);
+  const fallbackTab = limitedAppOptions ? enabledMainTabs[0] : undefined;
+  const activeTab = activateMainTab(savedTab, options) ?? (fallbackTab ? activateMainTab(fallbackTab, options) : null);
 
   if (!activeTab) {
-    options.onMissingTab?.(savedTab);
+    if (!limitedAppOptions) { options.onMissingTab?.(savedTab); }
     return;
   }
 
@@ -68,7 +71,7 @@ export function bindMainTabButtons(
         return;
       }
 
-      saveCurrentTab(activeTab);
+      if (!limitedAppOptions) { saveCurrentTab(activeTab); }
       if (shouldRestoreNoteBank(previousTab, activeTab)) {
         options.onLeavePitch?.();
       }

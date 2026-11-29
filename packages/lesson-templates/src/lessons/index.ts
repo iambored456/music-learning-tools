@@ -25,7 +25,7 @@ export { SIMPLE_UNISON, FEELING_THIS, ALL_WORKSHOP_EXERCISES } from './overdubEx
 export { AMAZING_GRACE, ALL_EXERCISES } from './exercises/index.js';
 
 // Export bicinia
-export { FABER_NO_1, ALL_BICINIA } from './bicinia/index.js';
+export { FABER_NO_1, FABER_NO_2, ALL_BICINIA } from './bicinia/index.js';
 
 // All lessons for registration
 import { PITCH_MATCHING_PRESETS } from '../presets/pitchMatching.js';

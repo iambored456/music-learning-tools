@@ -1,30 +1,25 @@
 <script lang="ts">
   import { onMount } from 'svelte';
-  import { appState, type TonicNote } from '@mlt/singing-trainer-core/stores/appState.svelte.js';
+  import { appState } from '@mlt/singing-trainer-core/stores/appState.svelte.js';
   import { preferencesStore } from '@mlt/singing-trainer-core/stores/preferencesStore.svelte.js';
-  import { overdubExerciseState } from '@mlt/singing-trainer-core/stores/overdubExerciseState.svelte.js';
   import { updateDrone } from '@mlt/singing-trainer-core/services/droneAudio.js';
   import SegmentedToggle from './SegmentedToggle.svelte';
-  import SpeakingPitchPanel from './SpeakingPitchPanel.svelte';
 
-  interface Props {
-    onCalibrate: () => void;
-  }
-
-  let { onCalibrate }: Props = $props();
-
-  const TONIC_OPTIONS: TonicNote[] = [
-    'C', 'C#', 'D', 'D#', 'E', 'F', 'F#', 'G', 'G#', 'A', 'A#', 'B'
-  ];
+  let { showPitchLabelOptions = true }: { showPitchLabelOptions?: boolean } = $props();
 
   const speakingPitchMidi = $derived(preferencesStore.speakingPitchMidi);
+  const legendLabelMode = $derived(
+    appState.state.showFrequencyLabels ? 'Hz' : appState.state.drone.showDegrees ? 'Degrees' : 'Letters'
+  );
+  const octaveLabelsActive = $derived(legendLabelMode === 'Letters' && appState.state.showOctaveLabels);
 
-  function midiToTonicAndOctave(midi: number): { tonic: TonicNote; octave: number } {
-    const tonicIndex = ((Math.round(midi) % 12) + 12) % 12;
-    return {
-      tonic: TONIC_OPTIONS[tonicIndex] ?? 'C',
-      octave: Math.floor(midi / 12) - 1,
-    };
+  function handleLegendLabelMode(value: string): void {
+    if (value === legendLabelMode) return;
+
+    if ((value === 'Hz') !== appState.state.showFrequencyLabels) {
+      appState.toggleFrequencyLabels();
+    }
+    appState.setDroneShowDegrees(value === 'Degrees');
   }
 
   // Mode highlighting is retired; clear any active state when this panel mounts.
@@ -41,85 +36,56 @@
   }
 
   $effect(() => {
-    if (typeof speakingPitchMidi !== 'number' || !Number.isFinite(speakingPitchMidi)) {
-      if (appState.state.drone.useSpeakingPitch) {
-        appState.setDroneUseSpeakingPitch(false);
-      }
-      return;
+    if (typeof speakingPitchMidi === 'number' && Number.isFinite(speakingPitchMidi)) {
+      updateDrone();
     }
-
-    updateDrone();
-    // Exercise transposition owns the tonic while a score is open.
-    if (overdubExerciseState.state.isActive || !appState.state.drone.useSpeakingPitch) return;
-
-    const { tonic, octave } = midiToTonicAndOctave(speakingPitchMidi);
-    if (appState.state.tonic === tonic && appState.state.drone.octave === octave) return;
-
-    appState.setTonic(tonic);
-    appState.setDroneOctave(octave);
   });
 </script>
-
-<div class="user-settings-controls">
-  <SpeakingPitchPanel {onCalibrate} />
 
   <section class="settings-panel" aria-labelledby="legend-title">
     <h2 id="legend-title" class="panel-title">Legend</h2>
 
-    <SegmentedToggle label="Legend labels" options={['Letters', 'Degrees']}
-      selected={appState.state.drone.showDegrees ? 'Degrees' : 'Letters'}
-      onselect={(value) => appState.setDroneShowDegrees(value === 'Degrees')} />
+    {#if showPitchLabelOptions}
+      <SegmentedToggle label="Legend labels" options={['Degrees', 'Letters', 'Hz']}
+        selected={legendLabelMode} onselect={handleLegendLabelMode} />
+
+      <div class="label-options-row" role="group" aria-label="Pitch label options">
+        <button
+          class="label-option accidental-label"
+          class:active={!appState.state.showFrequencyLabels && appState.state.accidentalMode.flat}
+          type="button"
+          disabled={legendLabelMode === 'Hz'}
+          onclick={handleFlatToggle}
+          aria-label="Flat" title="Flat"
+          aria-pressed={!appState.state.showFrequencyLabels && appState.state.accidentalMode.flat}
+        ><span aria-hidden="true">♭</span></button>
+        <button
+          class="label-option"
+          class:active={!appState.state.showFrequencyLabels && appState.state.accidentalMode.sharp}
+          type="button"
+          disabled={legendLabelMode === 'Hz'}
+          onclick={handleSharpToggle}
+          aria-label="Sharp" title="Sharp"
+          aria-pressed={!appState.state.showFrequencyLabels && appState.state.accidentalMode.sharp}
+        ><span class="accidental-symbol" aria-hidden="true">♯</span></button>
+        <button
+          class="label-option"
+          class:active={octaveLabelsActive}
+          type="button"
+          disabled={legendLabelMode !== 'Letters'}
+          onclick={() => appState.toggleOctaveLabels()}
+          aria-label="Octave digits" title="Show SPN octave digits"
+          aria-pressed={octaveLabelsActive}
+        ><span class="octave-label" aria-hidden="true">A<span class="octave-digit">1</span></span></button>
+      </div>
+    {/if}
 
     <SegmentedToggle label="Temperament" options={['Equal', 'Just']}
       selected={appState.state.pitchTuningMode === 'just' ? 'Just' : 'Equal'}
       onselect={(value) => appState.setPitchTuningMode(value === 'Just' ? 'just' : 'equal')} />
-
-    <div class="label-options-row" role="group" aria-label="Pitch label options">
-      <button
-        class="label-option accidental-label"
-        class:active={!appState.state.showFrequencyLabels && appState.state.accidentalMode.flat}
-        type="button"
-        onclick={handleFlatToggle}
-        aria-label="Flat" title="Flat"
-        aria-pressed={!appState.state.showFrequencyLabels && appState.state.accidentalMode.flat}
-      ><span aria-hidden="true">♭</span></button>
-      <button
-        class="label-option"
-        class:active={!appState.state.showFrequencyLabels && appState.state.accidentalMode.sharp}
-        type="button"
-        onclick={handleSharpToggle}
-        aria-label="Sharp" title="Sharp"
-        aria-pressed={!appState.state.showFrequencyLabels && appState.state.accidentalMode.sharp}
-      ><span class="accidental-symbol" aria-hidden="true">♯</span></button>
-      <button
-        class="label-option"
-        class:active={appState.state.showFrequencyLabels}
-        type="button"
-        onclick={() => appState.toggleFrequencyLabels()}
-        aria-label="Frequency labels in Hz" title="Frequency labels in Hz"
-        aria-pressed={appState.state.showFrequencyLabels}
-      >Hz</button>
-      <button
-        class="label-option"
-        class:active={!appState.state.showFrequencyLabels && appState.state.showOctaveLabels}
-        type="button"
-        onclick={() => appState.toggleOctaveLabels()}
-        aria-label="Octave digits" title="Show SPN octave digits"
-        aria-pressed={!appState.state.showFrequencyLabels && appState.state.showOctaveLabels}
-      ><span class="octave-label" aria-hidden="true">A<span class="octave-digit">1</span></span></button>
-    </div>
   </section>
-</div>
 
 <style>
-  .user-settings-controls {
-    display: flex;
-    flex-direction: column;
-    gap: var(--spacing-xs);
-    width: 100%;
-    color: var(--color-text);
-  }
-
   .settings-panel {
     display: flex;
     flex-direction: column;
@@ -131,6 +97,7 @@
     border-radius: 12px;
     background: var(--color-panel);
     box-shadow: var(--shadow-sm);
+    color: var(--color-text);
   }
 
   .panel-title {
@@ -145,7 +112,7 @@
 
   .label-options-row {
     display: grid;
-    grid-template-columns: repeat(4, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 4px;
     width: 100%;
   }
@@ -169,6 +136,11 @@
     border-color: var(--color-secondary);
     background: var(--color-secondary);
     color: var(--color-on-accent);
+  }
+
+  .label-option:disabled {
+    cursor: not-allowed;
+    opacity: 0.25;
   }
 
   /* Match Student Notation's glyphs and A1 label proportions, with this app's theme. */

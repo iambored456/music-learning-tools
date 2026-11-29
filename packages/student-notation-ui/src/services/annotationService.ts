@@ -138,7 +138,7 @@ class AnnotationService {
   selectionDragStart: GridPoint | null;
   selectionDragTotal: GridPoint | null;
   lastPointerPosition: { clientX: number; clientY: number } | null;
-  initialDragStartRank: number | null;
+  private tonicDragScrollTimer: ReturnType<typeof setTimeout> | undefined;
   selectionDidMove: boolean;
   private initialized = false;
   private finishTextEditing: (() => void) | null = null;
@@ -155,7 +155,7 @@ class AnnotationService {
   private readonly handleMouseMoveBound = this.handleMouseMove.bind(this);
   private readonly handleMouseUpBound = this.handleMouseUp.bind(this);
   private readonly handleWindowMouseMoveBound = (event: MouseEvent): void => {
-    if (!this.shouldTrackLassoOutsideCanvas(event)) {return;}
+    if (!this.shouldTrackSelectionOutsideCanvas(event)) {return;}
     if (event.buttons === 0) {
       this.handleMouseUp(event);
       return;
@@ -163,7 +163,7 @@ class AnnotationService {
     this.handleMouseMove(event);
   };
   private readonly handleWindowMouseUpBound = (event: MouseEvent): void => {
-    if (!this.shouldTrackLassoOutsideCanvas(event)) {return;}
+    if (!this.shouldTrackSelectionOutsideCanvas(event)) {return;}
     this.handleMouseUp(event);
   };
   private readonly handleMouseLeaveBound = this.handleMouseLeave.bind(this);
@@ -197,7 +197,6 @@ class AnnotationService {
     this.selectionDragStart = null;
     this.selectionDragTotal = null; // Track total movement to avoid accumulation errors
     this.lastPointerPosition = null;
-    this.initialDragStartRank = null; // Track viewport startRank at drag start to compensate scroll
     this.selectionDidMove = false;
   }
 
@@ -259,6 +258,7 @@ class AnnotationService {
   }
 
   private removeEventListeners(): void {
+    this.stopTonicDragScroll();
     if (!this.canvas) {
       return;
     }
@@ -390,10 +390,9 @@ class AnnotationService {
     };
   }
 
-  private shouldTrackLassoOutsideCanvas(event: MouseEvent): boolean {
-    return this.isDrawing &&
-      (this.currentTool === 'lasso' || this.currentTool === 'select') &&
-      event.target !== this.canvas;
+  private shouldTrackSelectionOutsideCanvas(event: MouseEvent): boolean {
+    return event.target !== this.canvas && (this.isDraggingSelection ||
+      (this.isDrawing && (this.currentTool === 'lasso' || this.currentTool === 'select')));
   }
 
   private getBoundedCanvasPoint(canvasX: number, canvasY: number): CanvasPoint {
@@ -543,7 +542,6 @@ class AnnotationService {
         this.selectionDidMove = false;
         this.selectionDragStart = { col: gridCoords.col, row: gridCoords.row };
         this.selectionDragTotal = { col: 0, row: 0 };
-        this.initialDragStartRank = pitchGridViewportService.getViewportInfo().startRank;
         this.canvas.style.cursor = 'grabbing';
         this.render();
         return;
@@ -588,7 +586,6 @@ class AnnotationService {
         };
         this.lastPointerPosition = { clientX: e.clientX, clientY: e.clientY };
         // Store initial viewport position for scroll compensation
-        this.initialDragStartRank = pitchGridViewportService.getViewportInfo().startRank;
         return;
       }
     }
@@ -820,10 +817,10 @@ class AnnotationService {
     // Stop dragging lasso selection
     if (this.isDraggingSelection) {
       this.isDraggingSelection = false;
+      this.stopTonicDragScroll();
       this.selectionDragStart = null;
       this.selectionDragTotal = null;
       this.lastPointerPosition = null;
-      this.initialDragStartRank = null;
       if (this.selectionDidMove) {
         this.emitSelectionMoveChanges();
         store.recordState();
@@ -929,23 +926,40 @@ class AnnotationService {
     this.scrollSyncTargets.add(target);
   }
 
+  private stopTonicDragScroll(): void {
+    clearTimeout(this.tonicDragScrollTimer);
+    this.tonicDragScrollTimer = undefined;
+  }
+
 	  applySelectionDrag(canvasX: number, canvasY: number) {
 	    if (!this.isDraggingSelection || !this.selectionDragStart || !this.selectionDragTotal) {return;}
 	    const options = this.getRenderOptions();
 
-	    // Get current viewport info to detect scroll changes
-	    const viewportInfo = pitchGridViewportService.getViewportInfo();
-	    const currentStartRank = viewportInfo.startRank;
-
-	    // Convert current pointer to grid space
-	    const currentGrid = this.canvasToGridFresh(canvasX, canvasY);
+    const draggingTonic = store.state.lassoSelection.selectedItems.some(item => item.type === 'tonicSign');
+    if (draggingTonic) {
+      const { minY, maxY } = this.getVisibleCanvasBounds();
+      const direction = canvasY < minY + 12 ? -1 : canvasY > maxY - 12 ? 1 : 0;
+      const { topIndex, bottomIndex } = store.state.pitchRange;
+      const canScroll = direction < 0 ? topIndex > 0
+        : direction > 0 && bottomIndex < store.state.fullRowData.length - 1;
+      if (!canScroll) {
+        this.stopTonicDragScroll();
+      } else if (this.tonicDragScrollTimer === undefined) {
+        this.tonicDragScrollTimer = setTimeout(() => {
+          this.tonicDragScrollTimer = undefined;
+          if (!this.isDraggingSelection) return;
+          pitchGridViewportService.scrollByUnits(direction);
+          this.applySelectionDragFromLastPointer();
+        }, 55);
+      }
+      canvasY = Math.max(minY, Math.min(maxY, canvasY));
+    }
+    const currentGrid = this.canvasToGridFresh(canvasX, canvasY);
 	    const { moved, nextSelectionDragTotal } = applyLassoSelectionDrag({
 	      selection: store.state.lassoSelection,
 	      selectionDragStart: this.selectionDragStart,
 	      selectionDragTotal: this.selectionDragTotal,
 	      currentPointerGrid: currentGrid,
-	      initialDragStartRank: this.initialDragStartRank,
-	      currentStartRank,
 	      renderOptions: options
 	    });
 

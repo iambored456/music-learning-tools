@@ -15,6 +15,32 @@ export function solfegeCountdown(beat: number, countInBeats = SOLFEGE_COUNT_IN_B
   return Math.min(countInBeats, Math.max(1, Math.ceil(-beat)));
 }
 
+/** Keep a score clock that stops at each pitched onset until the singer matches it. */
+export function createSolfegeWaitGate(line: SolfegeLine, doMidi: number, tuning: SolfegeTuningMode) {
+  const targets = line.notes.flatMap(note => note.midi === null ? [] : [
+    { beat: note.beat, midi: solfegeMidi(note.midi, doMidi, tuning) },
+  ]);
+  let targetIndex = 0;
+  let lastClockBeat = 0;
+  let beat = 0;
+
+  return {
+    advance(clockBeat: number, sungMidi?: number): { beat: number; waiting: boolean } {
+      if (clockBeat < 0) return { beat: clockBeat, waiting: false };
+      const elapsed = Math.max(0, clockBeat - lastClockBeat);
+      lastClockBeat = clockBeat;
+      const target = targets[targetIndex];
+      beat = Math.min(line.durationBeats, beat + elapsed, target?.beat ?? Infinity);
+      if (!target || beat < target.beat) return { beat, waiting: false };
+
+      const matches = sungMidi !== undefined
+        && Math.abs(sungMidi - target.midi) * 100 <= SOLFEGE_ACCURACY_DEFAULTS.toleranceCents;
+      if (matches) targetIndex++;
+      return { beat, waiting: !matches };
+    },
+  };
+}
+
 /** Percentage of elapsed pitched score time sung in tune; silence is not credited. */
 export function calculateSolfegeAccuracy(
   line: SolfegeLine,

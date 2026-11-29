@@ -14,6 +14,7 @@
     drawUserPitchTrace,
   } from '@mlt/ui-components/canvas';
   import { ViewportInfoToast } from '@mlt/ui-components';
+  import { watchMotionPreference } from '@mlt/motion-preference';
   import type {
     CoordinateUtils,
     CurrentPitch,
@@ -53,15 +54,17 @@
   import { LyricsDisplay } from './karaoke/index.js';
   import YAxisDragZones from './YAxisDragZones.svelte';
   import JudgementLineDragHandle from './JudgementLineDragHandle.svelte';
-  import { SINGING_GRID, singingLegendWidth, singingPitchSizes, singingJudgmentLineWidth, squareGridViewDurationMs } from './pitchGridAppearance.js';
+  import { SINGING_GRID, nearestVisibleTonicMidi, singingLegendWidth, singingPitchSizes, singingJudgmentLineWidth, squareGridViewDurationMs } from './pitchGridAppearance.js';
   import { createNoteFillFeedback } from './noteFillFeedback.svelte.js';
+  import { createLandingPitchHistory, LANDING_TRAIL_WINDOW_MS } from './landingPitchTrail.js';
 
   interface Props {
     theme?: 'light' | 'dark';
     shortcutHighlightMidis?: readonly number[];
+    landingPreview?: boolean;
   }
 
-  let { theme = 'light', shortcutHighlightMidis = [] }: Props = $props();
+  let { theme = 'light', shortcutHighlightMidis = [], landingPreview = false }: Props = $props();
 
   // Container element for measuring size
   let container: HTMLDivElement | undefined = $state(undefined);
@@ -72,7 +75,8 @@
   // Trail canvas overlay
   let trailCanvas: HTMLCanvasElement | undefined = $state(undefined);
   let trailCtx: CanvasRenderingContext2D | null = $state(null);
-  let trailAnimationId: number | null = $state(null);
+  let trailAnimationId: number | null = null;
+  let reducedLandingMotion = $state(false);
   const timelineTrailHistoryCache = new Map<
     string,
     {
@@ -109,7 +113,7 @@
     __MLT_LOG_TIMING_GRID_SNAPSHOT__?: (() => void) | undefined;
   };
   const MODE_ROW_FADE_SCALE = 0.25;
-  const SPEAKING_PITCH_FADE_SCALE = 0.5;
+  const SHORTCUT_PITCH_FADE_SCALE = 0.5;
   const JUST_INTONATION_CENTS = [
     0,
     111.73,
@@ -134,16 +138,6 @@
   const cellWidth = SINGING_GRID.cellWidth;
   const showOctaveLabels = $derived(appState.state.showOctaveLabels);
   const showFrequencyLabels = $derived(appState.state.showFrequencyLabels);
-  const showLegendLabels = true;
-  const showRightLegend = $derived(containerWidth >= SINGING_GRID.rightLegendBreakpoint);
-
-  // Keep legend sizing in sync with PitchGrid
-  const LEGEND_COLUMN_WIDTH_UNITS = SINGING_GRID.legendColumnWidthUnits;
-  const legendCanvasWidth = $derived(singingLegendWidth());
-  const showLegends = $derived(showLegendLabels);
-  const legendTotalWidth = $derived(showLegends ? legendCanvasWidth * (showRightLegend ? 2 : 1) : 0);
-  const availableGridWidth = $derived(Math.max(0, containerWidth - legendTotalWidth));
-  const gridOffsetX = $derived(showLegends ? legendCanvasWidth : 0);
 
   // Every active score owns its grid tonic, independently of speaking-pitch display options.
   const exerciseTonality = $derived(
@@ -155,7 +149,9 @@
   const studentNotationNotes = $derived(overdubExerciseState.state.isActive
     && preferencesStore.getStudentNotationNotes(overdubExerciseState.state.exerciseId,
       overdubExerciseState.state.template?.config.preferredNotationStyle === 'student-notation' ? true : undefined));
-  const squareGridEnabled = $derived(overdubExerciseState.state.isActive && highwayState.state.squareGridEnabled);
+  const lockedSquareGrid = $derived(overdubExerciseState.usesLockedSquareGrid);
+  const squareGridEnabled = $derived(lockedSquareGrid
+    || (overdubExerciseState.state.isActive && highwayState.state.squareGridEnabled));
 
   // Generate row data for the pitch grid based on y-axis range
   // Uses the shared pitch data package which includes proper colors, frequencies, and enharmonic spellings
@@ -183,14 +179,34 @@
   });
 
   // Calculate optimal viewport window that fills container height
-  const viewportWindow = $derived<ViewportWindow>(
-    calculateViewportWindow({
+  const viewportWindow = $derived.by<ViewportWindow>(() => {
+    const pitchWindow = calculateViewportWindow({
       containerHeight,
       fullRowData,
       preferredCellHeight: SINGING_GRID.preferredCellHeight,
       minCellHeight: SINGING_GRID.minCellHeight,
-    })
+    });
+    if (!appState.state.showLeftLegend && !appState.state.showRightLegend) return pitchWindow;
+
+    // Leave room for the timeline when a tall, narrow grid has very few pitches.
+    const maxLegendWidth = Math.max(1, containerWidth - 2 * cellWidth);
+    return {
+      ...pitchWindow,
+      cellHeight: Math.min(pitchWindow.cellHeight, maxLegendWidth / singingLegendWidth(1)),
+    };
+  });
+
+  const legendCanvasWidth = $derived(singingLegendWidth(viewportWindow.cellHeight));
+  const showLeftLegend = $derived(appState.state.showLeftLegend);
+  const showRightLegend = $derived(
+    appState.state.showRightLegend && (!showLeftLegend || (
+      containerWidth >= SINGING_GRID.rightLegendBreakpoint &&
+      containerWidth >= 2 * (legendCanvasWidth + cellWidth)
+    ))
   );
+  const gridOffsetX = $derived(showLeftLegend ? legendCanvasWidth : 0);
+  const legendTotalWidth = $derived(gridOffsetX + (showRightLegend ? legendCanvasWidth : 0));
+  const availableGridWidth = $derived(Math.max(0, containerWidth - legendTotalWidth));
 
   const gridWidth = $derived(squareGridEnabled && overdubExerciseState.state.template?.config.trimToScore
     ? Math.min(availableGridWidth, overdubExerciseState.state.durationMs / 60_000
@@ -331,33 +347,6 @@
     }
   }
 
-  // Colour Highlight is independent from audio drone playback.
-  const speakingPitchHighlightEntry = $derived<PitchRowHighlightEntry | null>((() => {
-    const drone = appState.state.drone;
-    const speakingPitchMidi = preferencesStore.speakingPitchMidi;
-    const highlightedMidi = drone.useSpeakingPitch
-      && typeof speakingPitchMidi === 'number'
-      && Number.isFinite(speakingPitchMidi)
-        ? Math.round(speakingPitchMidi)
-        : null;
-    if (highlightedMidi === null) return null;
-
-    const highlightedRow = fullRowData.find((row) => row.midi === highlightedMidi);
-    if (!highlightedRow) return null;
-
-    return {
-      midi: highlightedMidi,
-      color: highlightedRow.hex,
-      opacity: theme === 'light' ? 1 : 0.52,
-      glow: 1,
-      pulse: true,
-      renderBehindGridLines: true,
-      heightScale: 0,
-      fadeExtendTopScale: SPEAKING_PITCH_FADE_SCALE,
-      fadeExtendBottomScale: SPEAKING_PITCH_FADE_SCALE,
-    };
-  })());
-
   const shortcutRowHighlights = $derived<PitchRowHighlightEntry[]>(
     shortcutHighlightMidis.flatMap((midi) => {
       const row = fullRowData.find((candidate) => candidate.midi === midi);
@@ -370,8 +359,8 @@
         pulse: false,
         renderBehindGridLines: true,
         heightScale: 0,
-        fadeExtendTopScale: SPEAKING_PITCH_FADE_SCALE,
-        fadeExtendBottomScale: SPEAKING_PITCH_FADE_SCALE,
+        fadeExtendTopScale: SHORTCUT_PITCH_FADE_SCALE,
+        fadeExtendBottomScale: SHORTCUT_PITCH_FADE_SCALE,
       }];
     })
   );
@@ -416,7 +405,6 @@
   const combinedRowHighlight = $derived<PitchRowHighlightConfig | undefined>((() => {
     const entries: PitchRowHighlightEntry[] = [];
     if (modeRowHighlights.length > 0) entries.push(...modeRowHighlights);
-    if (speakingPitchHighlightEntry) entries.push(speakingPitchHighlightEntry);
     for (const shortcut of shortcutRowHighlights) {
       const existingIndex = entries.findIndex((entry) => entry.midi === shortcut.midi);
       if (existingIndex >= 0) entries.splice(existingIndex, 1);
@@ -479,6 +467,18 @@
       || (overdubExerciseState.state.isActive && overdubExerciseState.isStandaloneExercise)
   );
   const showHorizontalGridLines = $derived(exerciseGridAlwaysVisible || appState.state.showHorizontalGridLines);
+  const gridAccent = $derived.by(() => {
+    const speakingMidi = preferencesStore.speakingPitchMidi;
+    let midi = speakingMidi;
+    if (exerciseTonicPc !== null) {
+      const maxMidi = fullRowData[viewportWindow.startRow]?.midi;
+      const minMidi = fullRowData[viewportWindow.endRow]?.midi;
+      if (typeof minMidi !== 'number' || typeof maxMidi !== 'number') return undefined;
+      midi = nearestVisibleTonicMidi(exerciseTonicPc, speakingMidi ?? 60, minMidi, maxMidi) ?? null;
+    }
+    if (typeof midi !== 'number' || !Number.isFinite(midi)) return undefined;
+    return { midi: Math.round(midi), color: SINGING_GRID.speakingPitchLineColor };
+  });
   const horizontalGridReferencePitchClass = $derived((() => {
     if (exerciseTonicPc !== null) return exerciseTonicPc;
     const speakingPitchMidi = preferencesStore.speakingPitchMidi;
@@ -732,7 +732,16 @@
     if (!showTimingGridLines || (!exerciseGridAlwaysVisible && !appState.state.showMeasureGridLines)) return undefined;
     return measureIntervalMs;
   });
-  const effectiveGridMode = $derived<PitchGridMode>(useLoopTimeline ? 'singing' : mode);
+  const effectiveGridMode = $derived<PitchGridMode>(landingPreview ? 'highway' : useLoopTimeline ? 'singing' : mode);
+  const judgmentLineWidth = $derived(singingJudgmentLineWidth(viewportWindow.cellHeight));
+  const landingNowLineX = $derived(Math.max(0, gridWidth - judgmentLineWidth / 2));
+  const landingPixelsPerSecond = $derived(landingNowLineX * 1000 / LANDING_TRAIL_WINDOW_MS);
+  const landingHighwayConfig = $derived<HighwayModeConfig | undefined>(landingPreview ? {
+    pitchHistory: [],
+    currentTimeMs: 0,
+    nowLineX: landingNowLineX,
+    pixelsPerSecond: landingPixelsPerSecond,
+  } : undefined);
 
   // Build singing mode config (no userPitch — passed as separate prop)
   const singingConfig = $derived<SingingModeConfig | undefined>(
@@ -1223,6 +1232,7 @@
       && (event.ctrlKey || event.metaKey || event.altKey)
     ) {
       event.preventDefault();
+      if (lockedSquareGrid) return;
       const anchorRatio = clampNumber(pointerXInGrid / Math.max(1, gridWidth), 0, 1);
       const zoomFactor = Math.exp(-normalizedDeltaY * 0.003);
       highwayState.zoomTimelineViewport(zoomFactor, anchorRatio);
@@ -1345,11 +1355,41 @@
     return history;
   }
 
-  function renderTrail(): void {
+  function drawLandingTrail(ctx: CanvasRenderingContext2D, timeMs: number): void {
+    const maxMidi = fullRowData[viewport.startRow]?.midi;
+    const minMidi = fullRowData[viewport.endRow]?.midi;
+    if (minMidi === undefined || maxMidi === undefined || landingNowLineX <= 0) return;
+
+    const cellHeight = viewportWindow.cellHeight;
+    const coords = createTimeCoordinates({
+      cellWidth, cellHeight, viewport, rowPositionOffsets,
+      nowLineX: landingNowLineX, pixelsPerSecond: landingPixelsPerSecond,
+    });
+    const history = createLandingPitchHistory(timeMs, minMidi, maxMidi);
+    drawUserPitchTrace(ctx, coords, history, timeMs, {
+      cellHeight,
+      viewportWidth: gridWidth,
+      nowLineX: landingNowLineX,
+      pixelsPerSecond: landingPixelsPerSecond,
+      timeWindowMs: LANDING_TRAIL_WINDOW_MS,
+      colorMode: 'color',
+      trailConfig: {
+        ...trailConfig,
+        pixelsPerSecond: landingPixelsPerSecond,
+        connectedRibbon: true,
+        maxOpacity: 1,
+      },
+    }, fullRowData);
+  }
+
+  function renderTrail(currentTime = performance.now()): void {
     if (!trailCtx || gridWidth <= 0) return;
 
-    const currentTime = performance.now();
     trailCtx.clearRect(0, 0, gridWidth, containerHeight);
+    if (landingPreview) {
+      drawLandingTrail(trailCtx, currentTime);
+      return;
+    }
     if (useLoopTimeline) {
       drawPersistentOverdubTrails(trailCtx, currentTime);
       drawLoopTimelineMicTrail(trailCtx, currentTime, pitchState);
@@ -1874,10 +1914,19 @@
   });
 
   $effect(() => {
-    void mode;
-    void trailCtx;
+    if (!landingPreview) return;
+    return watchMotionPreference(({ reducedMotion }) => { reducedLandingMotion = reducedMotion; });
+  });
+
+  $effect(() => {
+    if (landingPreview && reducedLandingMotion) {
+      stopTrailLoop();
+      renderTrail(0);
+      return;
+    }
+
     // Run trail loop for both stationary and highway modes
-    if (mode === 'singing' || mode === 'highway') {
+    if (trailCtx && (landingPreview || mode === 'singing' || mode === 'highway')) {
       startTrailLoop();
     } else {
       stopTrailLoop();
@@ -1913,13 +1962,13 @@
   onlostpointercapture={handleGridPointerUp}
   oncontextmenu={handleTimelineContextMenu}
 >
-  {#if showLegends}
+  {#if showLeftLegend}
     <div class="legend-overlay legend-overlay--left" style:width="{legendCanvasWidth}px" style:height="{containerHeight}px">
       <YAxisDragZones gridHeight={containerHeight} cellHeight={viewportWindow.cellHeight} />
     </div>
   {/if}
 
-  {#if showLegends && showRightLegend}
+  {#if showRightLegend}
     <div class="legend-overlay legend-overlay--right" style:width="{legendCanvasWidth}px" style:height="{containerHeight}px">
       <YAxisDragZones gridHeight={containerHeight} cellHeight={viewportWindow.cellHeight} />
     </div>
@@ -1933,27 +1982,29 @@
     cellWidth={cellWidth}
     cellHeight={viewportWindow.cellHeight}
     {rowPositionOffsets}
-    legendColumnWidthUnits={LEGEND_COLUMN_WIDTH_UNITS}
+    legendColumnWidthUnits={legendCanvasWidth / (2 * cellWidth)}
     colorMode="color"
     {showOctaveLabels}
     {showFrequencyLabels}
-    {showLegendLabels}
     accidentalMode={appState.state.accidentalMode}
+    {showLeftLegend}
     {showRightLegend}
     {singingConfig}
-    {highwayConfig}
-    userPitch={useLoopTimeline ? null : userPitch}
+    highwayConfig={landingHighwayConfig ?? highwayConfig}
+    userPitch={landingPreview || useLoopTimeline ? null : userPitch}
     legendHighlight={legendHighlight}
     rowHighlight={combinedRowHighlight}
     focusedPitchClasses={modeFocusedPitchClasses}
     focusColorsEnabled={modeFocusColorsEnabled}
     legendLabelOverrides={modeLabelOverrides}
+    legendLabelScale={SINGING_GRID.legendLabelScale}
     {showHorizontalGridLines}
     extendHorizontalGridLinesBehindLegend={true}
     {horizontalGridReferencePitchClass}
     horizontalGridReferenceLineColor={SINGING_GRID.referenceLineColor}
+    horizontalGridAccent={gridAccent}
     judgmentLineColor={SINGING_GRID.judgmentLineColor}
-    judgmentLineWidth={singingJudgmentLineWidth(viewportWindow.cellHeight)}
+    {judgmentLineWidth}
       targetNoteStyle={studentNotationNotes ? 'student-notation' : appState.state.noteType}
       beatIntervalMs={gridBeatIntervalMs}
       measureIntervalMs={gridMeasureIntervalMs}
@@ -1965,7 +2016,7 @@
     class="pitch-trail-canvas"
   ></canvas>
 
-  {#if mode === 'highway' && !useLoopTimeline}
+  {#if !landingPreview && mode === 'highway' && !useLoopTimeline}
     <div class="judgement-line-overlay" style:left="{gridOffsetX}px" style:width="{gridWidth}px">
       <JudgementLineDragHandle
         canvasWidth={gridWidth}

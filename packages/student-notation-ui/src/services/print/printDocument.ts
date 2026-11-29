@@ -2,6 +2,8 @@ import type { AppState, PrintOptions } from '@mlt/types';
 import { buildScoreScene, snapshotPrintScore, type ScoreScene } from './scoreScene.ts';
 import { layoutPrintPages, type PageLine } from './pageLayout.ts';
 import { svgElement as el, svgRect as rect } from './svg.ts';
+import { getPitchLegendPalette } from '../pitchLegendPreferences.ts';
+import { enabledDrumRows, limitedAppOptions } from '../../core/limitedAppLink.ts';
 
 export interface PrintPage {
   readonly width: number;
@@ -40,7 +42,9 @@ function renderLine(scene: ScoreScene, layout: PageLine, options: PrintOptions):
 /** These exact, immutable SVG pages are used for both preview and printing. */
 export function preparePrintDocument(source: AppState, options: PrintOptions): PrintDocument {
   const state = snapshotPrintScore(source);
-  const scene = buildScoreScene(state, options);
+  const limit = limitedAppOptions?.pitchRange;
+  const sceneOptions = limit ? { ...options, topRow: limit.topIndex, bottomRow: limit.bottomIndex } : options;
+  const scene = buildScoreScene(state, sceneOptions, getPitchLegendPalette(), enabledDrumRows);
   const layout = layoutPrintPages(scene, options);
   const pages = layout.pages.map(page => Object.freeze({ width: page.width, height: page.height,
     svg: el('svg', { xmlns: 'http://www.w3.org/2000/svg', width: `${page.width}pt`, height: `${page.height}pt`,

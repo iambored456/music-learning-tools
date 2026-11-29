@@ -160,5 +160,6 @@ export {
   ALL_EXERCISES,
   // Bicinia
   FABER_NO_1,
+  FABER_NO_2,
   ALL_BICINIA,
 } from './lessons/index.js';

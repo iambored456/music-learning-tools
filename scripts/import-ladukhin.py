@@ -41,14 +41,24 @@ for measure in parts[0].findall('measure'):
 assert [row['number'] for row in rows] == expected, 'Unexpected exercise labels'
 output = Path(__file__).resolve().parents[1] / 'packages/singing-trainer-core/src/lib/constants/ladukhin.ts'
 header = '''// Extracted from Ladukhin Elementary Solfege Course.musicxml by scripts/import-ladukhin.py.
+import { ladukhinFiveDegreeLines } from './ladukhinFiveDegreeLines.js';
+import { ladukhinSixDegreeLines } from './ladukhinSixDegreeLines.js';
+import { ladukhinEightDegreeLines } from './ladukhinEightDegreeLines.js';
+import { ladukhinMinorLines } from './ladukhinMinorLines.js';
+
 // Durations and onsets are in quarter-note beats; null MIDI denotes a rest.
 export interface SolfegeLine {
   number: number;
   meter: string;
   durationBeats: number;
   barlines: number[];
-  notes: { beat: number; durationBeats: number; midi: number | null }[];
+  notes: { beat: number; durationBeats: number; midi: number | null; lyric?: string }[];
 }
 export const ladukhinLines: SolfegeLine[] = '''
-output.write_text(header + '[\n' + ',\n'.join('  ' + json.dumps(row) for row in rows) + '\n];\n', encoding='utf-8')
+output.write_text(
+    header + '[\n' + ',\n'.join('  ' + json.dumps(row) for row in rows)
+    + ',\n  ...ladukhinFiveDegreeLines,\n  ...ladukhinSixDegreeLines,\n  ...ladukhinEightDegreeLines,\n'
+    + '  ...ladukhinMinorLines,\n];\n',
+    encoding='utf-8',
+)
 print(f'Extracted {len(rows)} lines, {sum(len(r["notes"]) for r in rows)} notes/rests.')

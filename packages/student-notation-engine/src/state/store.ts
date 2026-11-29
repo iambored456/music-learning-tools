@@ -310,6 +310,7 @@ function saveStateToStorage(state: AppState, storage: StorageAdapter | undefined
       // timbres: state.timbres, // Removed - always use startup voice preset defaults
       macrobeatGroupings: state.macrobeatGroupings,
       macrobeatBoundaryStyles: state.macrobeatBoundaryStyles,
+      appendedMeasureStart: state.appendedMeasureStart,
       hasAnacrusis: state.hasAnacrusis,
       baseMicrobeatPx: state.baseMicrobeatPx,
       tempoModulationMarkers: state.tempoModulationMarkers,
@@ -347,6 +348,7 @@ function captureHistory(store: Store): HistoryEntry {
     timbres: state.timbres,
     macrobeatGroupings: state.macrobeatGroupings,
     macrobeatBoundaryStyles: state.macrobeatBoundaryStyles,
+    appendedMeasureStart: state.appendedMeasureStart,
     hasAnacrusis: state.hasAnacrusis,
     anacrusisCache: store._anacrusisCache,
     tempoModulationMarkers: state.tempoModulationMarkers
@@ -762,6 +764,7 @@ export function createStore(config: StoreConfig = {}): StoreInstance {
     state.timbres = restoreTimbres(snapshot.timbres);
     state.macrobeatGroupings = snapshot.macrobeatGroupings;
     state.macrobeatBoundaryStyles = snapshot.macrobeatBoundaryStyles;
+    state.appendedMeasureStart = snapshot.appendedMeasureStart;
     state.hasAnacrusis = snapshot.hasAnacrusis;
     store._anacrusisCache = snapshot.anacrusisCache;
     state.tempoModulationMarkers = snapshot.tempoModulationMarkers;

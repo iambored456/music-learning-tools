@@ -10,7 +10,7 @@
     type UserPitchRenderConfig,
   } from '@mlt/ui-components/canvas';
   import { createNotationNoteGeometry, getNoteBounds } from '@mlt/ui-components/canvas/primitives';
-  import { generateRowDataForMidiRange, getPitchByMidi } from '@mlt/pitch-data';
+  import { generateRowDataForMidiRange, getPitchByMidi, hexToRgb } from '@mlt/pitch-data';
   import type { SolfegeLine } from '@mlt/singing-trainer-core/constants/ladukhin.js';
   import type { SolfegeTrailPoint } from '@mlt/singing-trainer-core/services/solfegeTrail.js';
   import { createSolfegeNotation, SOLFEGE_COLUMNS_PER_BEAT, SOLFEGE_SOURCE_TONIC, solfegeMidi, solfegeRowOffsets, type SolfegeTuningMode } from '@mlt/singing-trainer-core/services/solfegeNotation.js';
@@ -23,14 +23,17 @@
   import { SINGING_GRID, singingLegendWidth, singingPitchSizes, singingJudgmentLineWidth } from './pitchGridAppearance.js';
   import { createNoteFillFeedback } from './noteFillFeedback.svelte.js';
 
-  let { line, scoreVoices = [], referenceVoiceIds = [], visibleVoiceIds, speakingMidi, tempo = 80, tuning = 'just', shortcutHighlightMidis = [], trail = [], cursorBeat = null, active = false, auditionEnabled = true, referencePlaying = false, referenceSounding = false, recordingComplete = false, listening = false, livePitch = null, countdown = null }: {
+  let { line, scoreVoices = [], referenceVoiceIds = [], visibleVoiceIds, speakingMidi, gridDoMidi, tunedDoMidi, tempo = 80, tuning = 'just', showLyrics = false, shortcutHighlightMidis = [], trail = [], cursorBeat = null, active = false, auditionEnabled = true, referencePlaying = false, referenceSounding = false, recordingComplete = false, listening = false, livePitch = null, countdown = null }: {
     line: SolfegeLine;
     scoreVoices?: PracticeVoice[];
     referenceVoiceIds?: readonly string[];
     visibleVoiceIds?: readonly string[];
     speakingMidi: number;
+    gridDoMidi: number;
+    tunedDoMidi: number;
     tempo?: number;
     tuning?: SolfegeTuningMode;
+    showLyrics?: boolean;
     shortcutHighlightMidis?: readonly number[];
     trail?: SolfegeTrailPoint[];
     cursorBeat?: number | null;
@@ -55,30 +58,36 @@
   const auditionPlayer = new NoteAuditionPlayer();
   const minScale = 0.5;
   const maxScale = 3;
-  let scale = $state(1);
+  const defaultScale = 2;
+  let scale = $state(defaultScale);
   let drag = $state<{ pointerId: number; startY: number; startHeight: number; startScale: number } | null>(null);
-  const cellWidth = $derived(SINGING_GRID.cellWidth * scale);
-  const pixelsPerBeat = $derived(SOLFEGE_COLUMNS_PER_BEAT * cellWidth);
   const cellHeight = $derived(SINGING_GRID.preferredCellHeight * scale);
-  const legendWidth = $derived(singingLegendWidth() * scale);
-  const showRightLegend = $derived(availableWidth >= SINGING_GRID.rightLegendBreakpoint);
+  // Adjacent pitch rows are half a cell apart, so each time column matches that spacing.
+  const cellWidth = $derived(cellHeight / 2);
+  const pixelsPerBeat = $derived(SOLFEGE_COLUMNS_PER_BEAT * cellWidth);
+  const legendWidth = $derived(singingLegendWidth(cellHeight));
+  const showLeftLegend = $derived(appState.state.showLeftLegend);
+  const showRightLegend = $derived(appState.state.showRightLegend
+    && (!showLeftLegend || availableWidth >= SINGING_GRID.rightLegendBreakpoint));
+  const leftLegendWidth = $derived(showLeftLegend ? legendWidth : 0);
   const pitchSizes = $derived(singingPitchSizes(cellHeight, appState.state.micTrailSizeScale));
   // Pad only the overlay so the circle can cross the legend/barline boundary.
   // The score itself must begin and end directly against the legends.
-  const overlayPadding = $derived((SINGING_GRID.preferredCellHeight / 2 + 4) * scale);
+  const overlayPadding = $derived(cellHeight / 2 + 4 * scale);
   const fullRowData = $derived(generateRowDataForMidiRange(0, 127).map(row => ({
-    ...row, hex: getPitchByMidi(row.midi! - speakingMidi + SOLFEGE_SOURCE_TONIC)?.hex ?? row.hex,
+    ...row, hex: getPitchByMidi(row.midi! - gridDoMidi + SOLFEGE_SOURCE_TONIC)?.hex ?? row.hex,
   })));
   const visibleScoreVoices = $derived(scoreVoices.filter(voice => visibleVoiceIds === undefined || visibleVoiceIds.includes(voice.id)));
   const notation = $derived.by(() => {
-    if (!scoreVoices.length) return createSolfegeNotation(line, speakingMidi, fullRowData);
-    if (visibleScoreVoices.length) return createVoicePracticeNotation(visibleScoreVoices, speakingMidi, fullRowData);
+    if (!scoreVoices.length) return createSolfegeNotation(line, gridDoMidi, fullRowData);
+    if (visibleScoreVoices.length) return createVoicePracticeNotation(visibleScoreVoices, gridDoMidi, fullRowData, showLyrics);
     // Keep the timeline and legends available when practicing with both parts hidden.
-    return { ...createSolfegeNotation(line, speakingMidi, fullRowData), placedNotes: [] };
+    return { ...createSolfegeNotation(line, gridDoMidi, fullRowData), placedNotes: [] };
   });
-  const centerRow = $derived(fullRowData.findIndex(row => row.midi === speakingMidi));
-  const legendLabelOverrides = $derived(new Map([0, 2, 4, 5, 7, 9, 11].map((offset, index) => [((speakingMidi + offset) % 12 + 12) % 12, String(index + 1)])));
-  const rowPositionOffsets = $derived(solfegeRowOffsets(fullRowData, speakingMidi, tuning));
+  const centerRow = $derived(fullRowData.findIndex(row => row.midi === gridDoMidi));
+  const doPitchClass = $derived(gridDoMidi % 12);
+  const legendLabelOverrides = $derived(new Map([0, 2, 4, 5, 7, 9, 11].map((offset, index) => [(doPitchClass + offset) % 12, String(index + 1)])));
+  const rowPositionOffsets = $derived(solfegeRowOffsets(fullRowData, gridDoMidi, tuning, tunedDoMidi));
   const shortcutRowHighlight = $derived<PitchRowHighlightConfig | undefined>(
     shortcutHighlightMidis.length > 0
       ? shortcutHighlightMidis.map((midi) => ({
@@ -104,13 +113,15 @@
         }))
       : undefined
   );
-  const radius = $derived(Math.max(6, ...(scoreVoices.length ? scoreVoices.flatMap(voice => voice.line.notes) : line.notes).map(note => note.midi === null ? 0 : Math.abs(note.midi - SOLFEGE_SOURCE_TONIC) + 1)));
-  // End at the exercise floor without adding a lower pitch row.
-  const height = $derived((radius + 2) * cellHeight / 2);
+  const pitchOffsets = $derived((scoreVoices.length ? scoreVoices.flatMap(voice => voice.line.notes) : line.notes)
+    .flatMap(note => note.midi === null ? [] : [note.midi - SOLFEGE_SOURCE_TONIC]));
+  const startRow = $derived(centerRow - Math.max(6, Math.max(0, ...pitchOffsets) + 1));
+  const endRow = $derived(centerRow - Math.min(0, ...pitchOffsets));
+  const height = $derived((endRow - startRow + 2) * cellHeight / 2);
   const musicWidth = $derived(notation.columnWidths.length * cellWidth);
   const overlayWidth = $derived(musicWidth + overlayPadding * 2);
-  const width = $derived(legendWidth * (showRightLegend ? 2 : 1) + musicWidth);
-  const viewport = $derived({ startRow: centerRow - radius, endRow: centerRow, zoomLevel: 1, containerWidth: width, containerHeight: height });
+  const width = $derived(leftLegendWidth + musicWidth + (showRightLegend ? legendWidth : 0));
+  const viewport = $derived({ startRow, endRow, zoomLevel: 1, containerWidth: width, containerHeight: height });
   const coords = $derived(createColumnCoordinates({ cellWidth, cellHeight, columnWidths: notation.columnWidths, viewport, contentInsetX: overlayPadding }));
   const auditionNotes = $derived.by<AuditionNote[]>(() => {
     const hitCoords = createColumnCoordinates({ cellWidth, cellHeight, columnWidths: notation.columnWidths, viewport, rowPositionOffsets });
@@ -122,13 +133,13 @@
       if (!placed) return [];
       const x = hitCoords.getColumnX(placed.startColumnIndex);
       const geometry = createNotationNoteGeometry(placed, {
-        x: legendWidth + x, y: hitCoords.getRowY(placed.globalRow ?? placed.row),
+        x: leftLegendWidth + x, y: hitCoords.getRowY(placed.globalRow ?? placed.row),
         columnWidth: placed.shape === 'circle'
           ? hitCoords.getColumnX(placed.startColumnIndex + 1) - x
           : (notation.columnWidths[placed.startColumnIndex] ?? 1) * cellWidth,
-        cellHeight, endCapX: legendWidth + hitCoords.getColumnX(placed.endColumnIndex), longNoteStyle: 'style2',
+        cellHeight, endCapX: leftLegendWidth + hitCoords.getColumnX(placed.endColumnIndex), longNoteStyle: 'style2',
       });
-      return geometry ? [{ id, voiceId: part.id, midi: solfegeMidi(note.midi, speakingMidi, tuning),
+      return geometry ? [{ id, voiceId: part.id, midi: solfegeMidi(note.midi, tunedDoMidi, tuning),
         geometry, ...getNoteBounds(geometry) }] : [];
     }));
   });
@@ -181,7 +192,7 @@
   }
 
   $effect(() => {
-    void auditionEnabled; void active; void speakingMidi; void tuning; void visibleVoiceIds;
+    void auditionEnabled; void active; void tunedDoMidi; void tuning; void visibleVoiceIds;
     untrack(stopAudition);
   });
   $effect(() => {
@@ -206,7 +217,7 @@
     const viewportWidth = viewportElement.clientWidth;
     if (viewportElement.scrollWidth <= viewportWidth + 1) return;
 
-    const cursorX = legendWidth + Math.max(0, activeBeat) * pixelsPerBeat;
+    const cursorX = leftLegendWidth + Math.max(0, activeBeat) * pixelsPerBeat;
     const maxScrollLeft = Math.max(0, viewportElement.scrollWidth - viewportWidth);
     // Begin following at one quarter of the visible width to leave more score ahead.
     viewportElement.scrollLeft = Math.max(
@@ -241,7 +252,7 @@
   function resizeWithKeyboard(event: KeyboardEvent): void {
     if (event.key === 'ArrowDown') resize(scale + 0.05);
     else if (event.key === 'ArrowUp') resize(scale - 0.05);
-    else if (event.key === 'Home') resize(1);
+    else if (event.key === 'Home') resize(defaultScale);
     else return;
     event.preventDefault();
   }
@@ -264,7 +275,7 @@
       // Trail timestamps use one synthetic second per beat. Matching the cursor's
       // scale fixes each point at overlayPadding + point.beat * pixelsPerBeat.
       trailConfig: { ...pitchSizes, pixelsPerSecond: pixelsPerBeat, timeWindowMs: Infinity, includeFuturePoints: true, maxConnections: 0,
-        useTonicRelativeColors: true, tonicPitchClass: ((speakingMidi % 12) + 12) % 12,
+        useTonicRelativeColors: true, tonicPitchClass: doPitchClass,
         clarityThreshold: 0.5, maxOpacity: appState.state.micTrailOpacity,
         connectedRibbon: appState.state.connectedMicTrailEnabled },
     };
@@ -280,14 +291,14 @@
       ctx.beginPath(); ctx.moveTo(cursorX, 0); ctx.lineTo(cursorX, height); ctx.stroke();
       const latest = trail[trail.length - 1];
       const referencePitches = referencePlaying
-        ? (scoreVoices.length ? visibleScoreVoices.filter(voice => referenceVoiceIds.includes(voice.id)).map(voice => voice.line) : [line])
-          .flatMap(part => {
-            const midi = getSolfegePlaybackMidi(part, currentBeat, speakingMidi, tempo, tuning);
-            return midi === null ? [] : [{ midi, clarity: 1 }];
+        ? (scoreVoices.length ? visibleScoreVoices.filter(voice => referenceVoiceIds.includes(voice.id)) : [{ line, color: undefined }])
+          .flatMap(({ line: part, color }) => {
+            const midi = getSolfegePlaybackMidi(part, currentBeat, tunedDoMidi, tempo, tuning);
+            return midi === null ? [] : [{ midi, clarity: 1, color }];
           })
         : [];
       const firstPitch = line.notes.find(note => note.midi !== null)?.midi;
-      const restingMidi = firstPitch != null ? solfegeMidi(firstPitch, speakingMidi, tuning) : speakingMidi;
+      const restingMidi = firstPitch != null ? solfegeMidi(firstPitch, tunedDoMidi, tuning) : speakingMidi;
       // Preserve detection confidence so the shared indicator applies the same
       // clarity gate and opacity as the main trainer. Silence must not snap the
       // live circle back to a score note or an older recorded sample.
@@ -296,10 +307,13 @@
         : { midi: latest && Math.abs(latest.beat - currentBeat) < 0.25 ? latest.midi : restingMidi, clarity: 1 };
       const indicators = referencePlaying
         ? referencePitches
-        : indicator ? [indicator] : [];
-      for (const pitch of indicators) {
-        if (Number.isFinite(pitch.midi) && Number.isFinite(pitch.clarity)) {
-          drawUserPitchIndicator(ctx, coords, pitch.midi, pitch.clarity, cursorX, config, fullRowData);
+        : indicator ? [{ ...indicator, color: undefined }] : [];
+      for (const { midi, clarity, color } of indicators) {
+        if (Number.isFinite(midi) && Number.isFinite(clarity)) {
+          const indicatorConfig = color
+            ? { ...config, trailConfig: { ...config.trailConfig, fixedColorRgb: hexToRgb(color) } }
+            : config;
+          drawUserPitchIndicator(ctx, coords, midi, clarity, cursorX, indicatorConfig, fullRowData);
         }
       }
     }
@@ -319,15 +333,17 @@
     {...notation} {rowPositionOffsets} {legendLabelOverrides} accidentalMode={{ sharp: false, flat: false }}
     rowHighlight={shortcutRowHighlight} legendHighlight={shortcutLegendHighlight}
     degreeDisplayMode="diatonic" longNoteStyle="style2" showOctaveLabels={false}
-    legendColumnWidthUnits={SINGING_GRID.legendColumnWidthUnits} {showRightLegend} showFrequencyLabels={false}
+    legendColumnWidthUnits={legendWidth / (2 * cellWidth)} {showLeftLegend} {showRightLegend} showFrequencyLabels={false}
+    legendLabelScale={SINGING_GRID.legendLabelScale}
     showHorizontalGridLines={true} extendHorizontalGridLinesBehindLegend={true}
-    horizontalGridReferencePitchClass={((speakingMidi % 12) + 12) % 12}
+    horizontalGridReferencePitchClass={doPitchClass}
     horizontalGridReferenceLineColor={SINGING_GRID.referenceLineColor}
+    horizontalGridAccent={{ midi: gridDoMidi, color: SINGING_GRID.speakingPitchLineColor }}
   />
-  <canvas bind:this={overlay} class="pitch-overlay" style:left="{legendWidth - overlayPadding}px" style:width="{overlayWidth}px" style:height="{height}px"
+  <canvas bind:this={overlay} class="pitch-overlay" style:left="{leftLegendWidth - overlayPadding}px" style:width="{overlayWidth}px" style:height="{height}px"
     aria-label={`Pitch trail and playback cursor for exercise ${line.number}`}></canvas>
   {#if countdown !== null}
-    <span class="countdown" style:left="{legendWidth}px" style:top="{4 * scale}px"
+    <span class="countdown" style:left="{leftLegendWidth}px" style:top="{4 * scale}px"
       style:transform="translateX(-50%) scale({scale})" role="status" aria-label={`Count in: ${countdown}`}>{countdown}</span>
   {/if}
 </div>
@@ -339,7 +355,7 @@
   title="Drag to resize. Up/Down arrows adjust size; Home or double-click resets."
   onpointerdown={startResize} onpointermove={moveResize} onpointerup={finishResize}
   onpointercancel={finishResize} onlostpointercapture={() => { drag = null; }}
-  onkeydown={resizeWithKeyboard} ondblclick={() => resize(1)}
+  onkeydown={resizeWithKeyboard} ondblclick={() => resize(defaultScale)}
 ></div>
 
 <style>
