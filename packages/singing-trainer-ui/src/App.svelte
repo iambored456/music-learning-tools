@@ -242,7 +242,7 @@
       if (input && (input as HTMLInputElement).type !== 'range') return true;
       if (target.closest('textarea, select, [contenteditable="true"]')) return true;
     }
-    return document.querySelector('[aria-modal="true"]') !== null;
+    return document.querySelector('[aria-modal="true"], dialog[open]') !== null;
   }
 
   function releaseControlFocus(): void {

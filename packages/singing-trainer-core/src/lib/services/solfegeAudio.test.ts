@@ -30,13 +30,31 @@ vi.mock('tone', () => ({
     dispose = mocks.dispose;
   },
 }));
-vi.mock('@mlt/audio-samples/local-samples', () => ({ getLocalDrumSampleById: (id: string) => ({ url: `${id}.wav` }) }));
+vi.mock('@mlt/audio-samples/local-samples', () => ({
+  getLocalDrumSampleById: (id: string) => ({ url: `${id}.wav` }),
+  LOCAL_DRUM_SAMPLE_ENTRIES: ['roland-tr-33-roland-tr-33-kick', 'alternate-kick'].map(id => ({
+    id, label: id, machineLabel: 'Test drums', suggestedLayer: 'L', url: `${id}.wav`,
+  })),
+}));
 import { SolfegeAudio } from './solfegeAudio.js';
+import { MEASURE_DRUM_SAMPLE_ID, setMeasureDrumSound } from './measureDrum.js';
 vi.mock('./audioMixer.js', () => ({ getAudioMasterOutput: (channel: string) => channel }));
 
 beforeEach(() => { vi.clearAllMocks(); mocks.synths.length = 0; });
 
 describe('solfege row audio', () => {
+  it('loads the chosen measure drum when a new run starts', async () => {
+    const audio = new SolfegeAudio();
+    setMeasureDrumSound('alternate-kick');
+    try {
+      await audio.init();
+      expect(mocks.load).toHaveBeenCalledWith('alternate-kick.wav');
+    } finally {
+      audio.dispose();
+      setMeasureDrumSound(MEASURE_DRUM_SAMPLE_ID);
+    }
+  });
+
   it('routes melody, drums and both count-in samples to their master channels', async () => {
     const audio = new SolfegeAudio();
     await audio.init();

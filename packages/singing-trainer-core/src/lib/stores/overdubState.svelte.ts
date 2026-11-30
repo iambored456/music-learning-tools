@@ -18,6 +18,8 @@ import {
   type PhraseSettings,
 } from '@mlt/overdub-engine';
 import type { OverdubExerciseTemplate } from '@mlt/lesson-templates';
+import { getAudioMasterGain, watchAudioMasterLevels } from '../services/audioMixer.js';
+import { getMeasureDrumSound, MEASURE_DRUM_SAMPLE_ID, MEASURE_DRUM_VOLUME_DB } from '../services/measureDrum.js';
 import { pitchState } from './pitchState.svelte.js';
 import { OverdubPcmRecorder, resampleFloat32 } from '../services/overdubPcmRecorder.js';
 import {
@@ -98,6 +100,9 @@ let playbackStopTimeoutId: ReturnType<typeof setTimeout> | null = null;
 let activePlaybackNodes: AudioScheduledSourceNode[] = [];
 let activePlaybackAuxNodes: AudioNode[] = [];
 let playbackContext: AudioContext | null = null;
+let playbackGeneration = 0;
+let stopWatchingMeasureDrumVolume: (() => void) | undefined;
+const measureDrumBuffers = new WeakMap<AudioContext, Map<string, Promise<AudioBuffer | null>>>();
 let recordingAbortRequested = false;
 
 function clamp(value: number, min: number, max: number): number {
@@ -426,6 +431,8 @@ function createOverdubState() {
   }
 
   function stopPlaybackNodes(): void {
+    stopWatchingMeasureDrumVolume?.();
+    stopWatchingMeasureDrumVolume = undefined;
     for (const node of activePlaybackNodes) {
       try {
         node.stop();
@@ -448,6 +455,50 @@ function createOverdubState() {
 
     activePlaybackNodes = [];
     activePlaybackAuxNodes = [];
+  }
+
+  function loadMeasureDrum(context: AudioContext, sound = getMeasureDrumSound()): Promise<AudioBuffer | null> {
+    let buffers = measureDrumBuffers.get(context);
+    if (!buffers) {
+      buffers = new Map();
+      measureDrumBuffers.set(context, buffers);
+    }
+    const cached = buffers.get(sound.id);
+    if (cached) return cached;
+
+    const loading = fetch(sound.url).then(async response => {
+      if (!response.ok) throw new Error(`Bass drum sample request failed (${response.status})`);
+      return context.decodeAudioData(await response.arrayBuffer());
+    }).catch(error => {
+      buffers.delete(sound.id);
+      console.warn('[OverdubState] Could not load the measure bass drum.', error);
+      return sound.id === MEASURE_DRUM_SAMPLE_ID ? null : loadMeasureDrum(context, getMeasureDrumSound(MEASURE_DRUM_SAMPLE_ID));
+    });
+    buffers.set(sound.id, loading);
+    return loading;
+  }
+
+  function scheduleMeasureDrum(context: AudioContext, startSec: number, buffer: AudioBuffer | null): void {
+    if (!buffer) return;
+
+    const phrase = state.engine.project.phrase;
+    const secondsPerMeasure = (60 / phrase.tempoBpm) * (4 / phrase.timeSignatureDenominator) * phrase.timeSignatureNumerator;
+    const gain = context.createGain();
+    const sampleGain = 10 ** (MEASURE_DRUM_VOLUME_DB / 20);
+    gain.gain.value = sampleGain * getAudioMasterGain('bassDrum');
+    gain.connect(context.destination);
+    activePlaybackAuxNodes.push(gain);
+    stopWatchingMeasureDrumVolume = watchAudioMasterLevels(() => {
+      gain.gain.setTargetAtTime(sampleGain * getAudioMasterGain('bassDrum'), context.currentTime, 0.015);
+    });
+
+    for (let measure = 0; measure < phrase.measures; measure++) {
+      const source = context.createBufferSource();
+      source.buffer = buffer;
+      source.connect(gain);
+      source.start(startSec + measure * secondsPerMeasure);
+      activePlaybackNodes.push(source);
+    }
   }
 
   function stopPlaybackTimers(): void {
@@ -1134,6 +1185,7 @@ function createOverdubState() {
 
   async function startRecordingCycle(options?: {
     onScheduled?: (info: RecordingScheduleInfo) => void;
+    measureDrum?: boolean;
   }): Promise<void> {
     if (state.isBusy || state.isRecordingActive || state.isCountInActive) return;
     await stopCompositePlayback();
@@ -1172,6 +1224,8 @@ function createOverdubState() {
       const context = await recorder.ensureReady();
       assertNotAborted();
       playbackContext = context;
+      const measureDrum = options?.measureDrum ? await loadMeasureDrum(context) : null;
+      assertNotAborted();
       const phraseDurationMs = computePhraseDurationMs(state.engine.project.phrase);
       const countInMs = getCountInDurationMs(state.engine.project.phrase);
       const captureLeadInMs = RECORD_CAPTURE_LEAD_IN_MS;
@@ -1203,6 +1257,7 @@ function createOverdubState() {
       // Monitoring playback + click during count-in and recording.
       scheduleLayerPlayback(context, recordStartSec, phraseDurationMs);
       scheduleMetronome(context, countInStartSec, phraseDurationMs);
+      scheduleMeasureDrum(context, recordStartSec, measureDrum);
 
       startTrailCapture(recordStartPerfMs, recordStopPerfMs);
       await updateMonitoringWarning();
@@ -1390,11 +1445,12 @@ function createOverdubState() {
     }
   }
 
-  async function playComposite(): Promise<{ startDelayMs: number; startAtPerfMs: number }> {
+  async function playComposite(options?: { measureDrum?: boolean }): Promise<{ startDelayMs: number; startAtPerfMs: number } | null> {
     if (state.engine.mode === 'playing') {
       return { startDelayMs: 0, startAtPerfMs: performance.now() };
     }
 
+    const generation = ++playbackGeneration;
     const missingBefore = getMissingAudioTakeIds();
     if (missingBefore.length > 0) {
       console.warn('[OverdubState] playComposite detected missing take audio before scheduling; attempting hydration.', {
@@ -1409,7 +1465,10 @@ function createOverdubState() {
       }
     }
 
+    if (generation !== playbackGeneration) return null;
     const context = await ensurePlaybackContext();
+    const measureDrum = options?.measureDrum ? await loadMeasureDrum(context) : null;
+    if (generation !== playbackGeneration) return null;
     const phrase = state.engine.project.phrase;
     const phraseDurationMs = computePhraseDurationMs(phrase);
     const countInMs = getCountInDurationMs(phrase);
@@ -1432,6 +1491,7 @@ function createOverdubState() {
     const countInStartSec = startSec - (countInMs / 1000);
     const startAtPerfMs = performance.now() + ((startSec - context.currentTime) * 1000);
     scheduleLayerPlayback(context, startSec, phraseDurationMs, { respectMonitoringMode: false });
+    scheduleMeasureDrum(context, startSec, measureDrum);
     if (state.engine.project.clickEnabled) {
       scheduleMetronome(context, countInStartSec, phraseDurationMs);
     }
@@ -1445,6 +1505,7 @@ function createOverdubState() {
   }
 
   async function stopCompositePlayback(): Promise<void> {
+    playbackGeneration += 1;
     stopPlaybackTimers();
     stopPlaybackNodes();
     state.isPendingTakePreviewActive = false;
@@ -1498,6 +1559,7 @@ function createOverdubState() {
   }
 
   async function dispose(): Promise<void> {
+    playbackGeneration += 1;
     stopPlaybackTimers();
     stopPlaybackNodes();
     stopRecordTimers();

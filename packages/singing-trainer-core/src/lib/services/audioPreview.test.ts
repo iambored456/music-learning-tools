@@ -21,7 +21,12 @@ vi.mock('tone', () => {
     Synth: Node, Player: Node, Gain: Node, Filter: Node, Tremolo: Node };
 });
 vi.mock('./audioMixer.js', () => ({ getAudioMasterOutput: (channel: string) => channel }));
-vi.mock('@mlt/audio-samples/local-samples', () => ({ getLocalDrumSampleById: (id: string) => ({ url: id }) }));
+vi.mock('@mlt/audio-samples/local-samples', () => ({
+  getLocalDrumSampleById: (id: string) => ({ url: id }),
+  LOCAL_DRUM_SAMPLE_ENTRIES: ['roland-tr-33-roland-tr-33-kick', 'alternate-kick'].map(id => ({
+    id, label: id, machineLabel: 'Test drums', suggestedLayer: 'L', url: id,
+  })),
+}));
 vi.mock('@mlt/tanpura-drone', () => ({
   TANPURA_SAMPLE_URL: 'tanpura.wav', getTanpuraFilterFrequencyFromTuning: () => 2600,
   getTanpuraFilterQFromTuning: () => 1, getTanpuraTremoloDepthFromTuning: () => 0.1,
@@ -119,6 +124,14 @@ describe('master volume previews', () => {
     await preview.play('bassDrum', 60);
     expect(mocks.connect).toHaveBeenCalledWith('bassDrum');
     expect(mocks.hits).toHaveBeenCalledWith('roland-tr-33-roland-tr-33-kick', 10);
+    preview.dispose();
+  });
+
+  it('can audition a different measure drum before it is selected', async () => {
+    const preview = new AudioPreview();
+    await preview.playMeasureDrum('alternate-kick');
+    expect(mocks.connect).toHaveBeenCalledWith('bassDrum');
+    expect(mocks.hits).toHaveBeenCalledWith('alternate-kick', 10);
     preview.dispose();
   });
 

@@ -1,5 +1,6 @@
 import * as Tone from 'tone';
 import { getAudioMasterOutput } from './audioMixer.js';
+import { getMeasureDrumSound, MEASURE_DRUM_SAMPLE_ID, MEASURE_DRUM_VOLUME_DB } from './measureDrum.js';
 import { getLocalDrumSampleById } from '@mlt/audio-samples/local-samples';
 import type { SolfegeLine } from '../constants/ladukhin.js';
 import { solfegeMidi, type SolfegeTuningMode } from './solfegeNotation.js';
@@ -23,15 +24,20 @@ export class SolfegeAudio {
       envelope: { attack: 0.01, decay: 0.05, sustain: 0.75, release: 0.03 },
       volume: -15,
     }).connect(getAudioMasterOutput('synth'));
-    const drum = new Tone.Player({ volume: -10 }).connect(getAudioMasterOutput('bassDrum'));
+    const drum = new Tone.Player({ volume: MEASURE_DRUM_VOLUME_DB }).connect(getAudioMasterOutput('bassDrum'));
     this.drum = drum;
     // Match Simple Notation's regular and final accented count-in samples.
     const cue = new Tone.Player({ volume: 20 * Math.log10(0.72) }).connect(getAudioMasterOutput('countIn'));
     const accent = new Tone.Player({ volume: 20 * Math.log10(0.72) }).connect(getAudioMasterOutput('countIn'));
     this.countInCue = cue;
     this.countInAccent = accent;
+    const sound = getMeasureDrumSound();
     await Promise.all([
-      drum.load(getLocalDrumSampleById('roland-tr-33-roland-tr-33-kick')!.url),
+      drum.load(sound.url).catch(error => {
+        if (this.cancelled) return;
+        if (sound.id === MEASURE_DRUM_SAMPLE_ID) throw error;
+        return drum.load(getMeasureDrumSound(MEASURE_DRUM_SAMPLE_ID).url);
+      }),
       cue.load(getLocalDrumSampleById('linn-lm-1-linndrum-linndrum-congah')!.url),
       accent.load(getLocalDrumSampleById('linn-lm-1-linndrum-linndrum-congahh')!.url),
     ]);

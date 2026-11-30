@@ -34,6 +34,7 @@ function loadLevels(): AudioMasterLevels {
 }
 
 let levels = loadLevels();
+const levelListeners = new Set<(levels: AudioMasterLevels) => void>();
 // Shared outputs live for the trainer session. Sources retain ownership of their
 // own nodes; creating or changing settings never starts an audio context.
 const outputs = new Map<AudioMasterChannel, Tone.Gain>();
@@ -42,11 +43,21 @@ export function getAudioMasterLevels(): AudioMasterLevels {
   return { ...levels };
 }
 
+export function watchAudioMasterLevels(listener: (levels: AudioMasterLevels) => void): () => void {
+  levelListeners.add(listener);
+  listener(getAudioMasterLevels());
+  return () => { levelListeners.delete(listener); };
+}
+
+export function getAudioMasterGain(channel: AudioMasterChannel): number {
+  return BASELINE_GAIN[channel] * levels[channel] / 100;
+}
+
 /** Call only from an audio source's existing user-initiated initialization. */
 export function getAudioMasterOutput(channel: AudioMasterChannel): Tone.Gain {
   let output = outputs.get(channel);
   if (!output) {
-    output = new Tone.Gain(BASELINE_GAIN[channel] * levels[channel] / 100).toDestination();
+    output = new Tone.Gain(getAudioMasterGain(channel)).toDestination();
     outputs.set(channel, output);
   }
   return output;
@@ -57,7 +68,8 @@ export function setAudioMasterLevel(channel: AudioMasterChannel, percent: number
   if (!Number.isFinite(percent)) return false;
   const value = Math.max(0, Math.min(AUDIO_MASTER_MAX_PERCENT, Math.round(percent)));
   levels = { ...levels, [channel]: value };
-  outputs.get(channel)?.gain.rampTo(BASELINE_GAIN[channel] * value / 100, 0.05);
+  outputs.get(channel)?.gain.rampTo(getAudioMasterGain(channel), 0.05);
+  for (const listener of levelListeners) listener(getAudioMasterLevels());
   try {
     localStorage.setItem(STORAGE_KEY, JSON.stringify(levels));
     return true;

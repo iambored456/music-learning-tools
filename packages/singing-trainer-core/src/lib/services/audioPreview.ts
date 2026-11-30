@@ -8,6 +8,7 @@ import {
 } from '@mlt/tanpura-drone';
 import { appState } from '../stores/appState.svelte.js';
 import { getAudioMasterOutput, type AudioMasterChannel } from './audioMixer.js';
+import { getMeasureDrumSound, MEASURE_DRUM_VOLUME_DB } from './measureDrum.js';
 
 /** Isolated audition nodes: stopping a preview never stops an exercise or drone. */
 export class AudioPreview {
@@ -74,6 +75,8 @@ export class AudioPreview {
 
   /** Starts after a user gesture and returns the preview duration in milliseconds. */
   async play(channel: AudioMasterChannel, midi: number): Promise<number> {
+    if (channel === 'bassDrum') return this.playMeasureDrum();
+
     await Tone.start();
     if (this.cancelled) return 0;
     const output = getAudioMasterOutput(channel);
@@ -86,23 +89,27 @@ export class AudioPreview {
     }
     if (channel === 'tanpura') return this.playTanpura(midi, output);
 
-    const regularId = channel === 'bassDrum'
-      ? 'roland-tr-33-roland-tr-33-kick' : 'linn-lm-1-linndrum-linndrum-congah';
-    const volume = channel === 'bassDrum' ? -10 : 20 * Math.log10(0.72);
+    const volume = 20 * Math.log10(0.72);
     const regular = this.own(new Tone.Player({ volume }).connect(output));
-    const accent = channel === 'countIn' ? this.own(new Tone.Player({ volume }).connect(output)) : null;
+    const accent = this.own(new Tone.Player({ volume }).connect(output));
     await Promise.all([
-      regular.load(getLocalDrumSampleById(regularId)!.url),
-      accent?.load(getLocalDrumSampleById('linn-lm-1-linndrum-linndrum-congahh')!.url),
+      regular.load(getLocalDrumSampleById('linn-lm-1-linndrum-linndrum-congah')!.url),
+      accent.load(getLocalDrumSampleById('linn-lm-1-linndrum-linndrum-congahh')!.url),
     ]);
     if (this.cancelled) return 0;
     const now = Tone.now();
-    if (accent) {
-      // Audition the same four sounds as the solfege count-in, at 80 BPM.
-      for (let beat = 0; beat < 4; beat++) (beat === 3 ? accent : regular).start(now + beat * 0.75);
-      return 3300;
-    }
-    regular.start(now);
+    // Audition the same four sounds as the solfege count-in, at 80 BPM.
+    for (let beat = 0; beat < 4; beat++) (beat === 3 ? accent : regular).start(now + beat * 0.75);
+    return 3300;
+  }
+
+  async playMeasureDrum(soundId?: string): Promise<number> {
+    await Tone.start();
+    if (this.cancelled) return 0;
+    const player = this.own(new Tone.Player({ volume: MEASURE_DRUM_VOLUME_DB }).connect(getAudioMasterOutput('bassDrum')));
+    await player.load(getMeasureDrumSound(soundId).url);
+    if (this.cancelled) return 0;
+    player.start(Tone.now());
     return 1500;
   }
 

@@ -4,6 +4,7 @@
   import { overdubExerciseState } from '@mlt/singing-trainer-core/stores/overdubExerciseState.svelte.js';
   import { highwayState } from '@mlt/singing-trainer-core/stores/highwayState.svelte.js';
   import { resolveExerciseTonality } from '@mlt/singing-trainer-core/services/exerciseTonality.js';
+  import ExerciseBassDrumVolume from './ExerciseBassDrumVolume.svelte';
 
   interface Props {
     compact?: boolean;
@@ -273,6 +274,7 @@
       const tempoContext = syncProjectTempoWithExercise();
       try {
         await overdubState.startRecordingCycle({
+          measureDrum: true,
           onScheduled: (schedule) => {
             hasRecordedInCurrentExerciseSession = true;
             void overdubExerciseState.start({
@@ -324,7 +326,8 @@
 
     if (overdubIsActive) {
       const tempoContext = syncProjectTempoWithExercise();
-      const playback = await overdubState.playComposite();
+      const playback = await overdubState.playComposite({ measureDrum: true });
+      if (!playback) return;
       await overdubExerciseState.start({
         startDelayMs: playback.startDelayMs,
         startAtPerfMs: playback.startAtPerfMs,
@@ -649,6 +652,7 @@
 <div class="overdub-panel" class:overdub-panel--compact={compact}>
   <header class="overdub-header">
     <h2 class="title">{overdubIsActive && overdubExerciseName ? overdubExerciseName : 'Overdub Builder'}</h2>
+    {#if overdubIsActive}<ExerciseBassDrumVolume />{/if}
     {#if exerciseTonality}
       <span class="tonic-reference" aria-live="polite">Tonic (1): {exerciseTonality.tonic}</span>
     {/if}

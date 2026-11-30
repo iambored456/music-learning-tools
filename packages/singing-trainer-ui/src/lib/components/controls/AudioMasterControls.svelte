@@ -1,8 +1,8 @@
 <script lang="ts">
-  import { onDestroy } from 'svelte';
+  import { onDestroy, onMount } from 'svelte';
   import { AudioPreview } from '@mlt/singing-trainer-core/services/audioPreview.js';
   import { preferencesStore } from '@mlt/singing-trainer-core/stores/preferencesStore.svelte.js';
-  import { AUDIO_MASTER_CHANNELS, AUDIO_MASTER_MAX_PERCENT, getAudioMasterLevels, setAudioMasterLevel, type AudioMasterChannel } from '@mlt/singing-trainer-core/services/audioMixer.js';
+  import { AUDIO_MASTER_CHANNELS, AUDIO_MASTER_MAX_PERCENT, getAudioMasterLevels, setAudioMasterLevel, watchAudioMasterLevels, type AudioMasterChannel } from '@mlt/singing-trainer-core/services/audioMixer.js';
 
   const labels: Record<AudioMasterChannel, string> = {
     tanpura: 'Tanpura', droneSynth: 'Sawtooth Drone', synth: 'Triangle Synth', countIn: 'Count-In', bassDrum: 'Bass Drum',
@@ -17,7 +17,6 @@
 
   function update(channel: AudioMasterChannel, value: number) {
     saved = setAudioMasterLevel(channel, value);
-    levels = getAudioMasterLevels();
   }
 
   function stopPreview() {
@@ -46,6 +45,7 @@
     }
   }
 
+  onMount(() => watchAudioMasterLevels(next => { levels = next; }));
   onDestroy(stopPreview);
 </script>
 

@@ -10,6 +10,7 @@
   import { solfegeDoMidi, SOLFEGE_SOURCE_TONIC } from '@mlt/singing-trainer-core/services/solfegeNotation.js';
   import { calculateSolfegeAccuracy, createSolfegeWaitGate, solfegeCountdown, SOLFEGE_COUNT_IN_BEATS } from '@mlt/singing-trainer-core/services/solfegePractice.js';
   import SolfegeRowGrid from './SolfegeRowGrid.svelte';
+  import ExerciseBassDrumVolume from './controls/ExerciseBassDrumVolume.svelte';
   import type { VoicePracticeExercise } from '@mlt/singing-trainer-core/services/faberPractice.js';
   import type { SolfegeExercise } from '../solfegeExercises.js';
 
@@ -258,6 +259,7 @@
     <h2>{'voices' in exercise ? exercise.name : `Ladukhin ${exercise.name}`}</h2>
     <div class="header-controls">
       <label>Tempo <input type="number" min="30" max="180" value={tempo} disabled={running || starting} onchange={(event) => { tempo = Math.max(30, Math.min(180, Number(event.currentTarget.value) || 80)); }} /> BPM</label>
+      <ExerciseBassDrumVolume />
       {#if hasLyrics}
         <button type="button" class="label-mode-button"
           aria-label={showLyrics ? 'Lyrics shown. Switch to Degrees' : 'Degrees shown. Switch to Lyrics'}

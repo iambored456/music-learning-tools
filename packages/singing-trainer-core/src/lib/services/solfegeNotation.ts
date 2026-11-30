@@ -46,7 +46,7 @@ export function createSolfegeNotation(line: SolfegeLine, gridDoMidi: number, ful
     const globalRow = fullRowData.findIndex(row => row.midi === midi);
     if (globalRow < 0) throw new Error(`Solfege pitch ${midi} is outside the pitch gamut`);
     const uuid = `ladukhin-${line.number}-${index}`;
-    const label = showLyrics ? note.lyric : degrees[((note.midi - SOLFEGE_SOURCE_TONIC) % 12 + 12) % 12];
+    const label = showLyrics ? note.lyric?.trim() || '-' : degrees[((note.midi - SOLFEGE_SOURCE_TONIC) % 12 + 12) % 12];
     if (label) labels.set(uuid, label);
     return [{
       uuid, row: globalRow, globalRow,

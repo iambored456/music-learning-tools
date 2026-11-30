@@ -120,6 +120,41 @@ describe('Faber No. 2 bicinium', () => {
   });
 });
 
+describe('Faber Nos. 3–10', () => {
+  it('registers all eight scores and maps each voice onto the shared practice grid', () => {
+    const gamut = generateRowDataForMidiRange(0, 127);
+    const expected = [
+      [3, 14, 33, 30], [4, 22, 74, 70], [5, 17, 41, 38], [6, 32, 95, 89],
+      [7, 38, 128, 102], [8, 48, 156, 155], [9, 46, 160, 152], [10, 41, 133, 61],
+    ];
+    expect(ALL_BICINIA.map(template => template.name)).toEqual(
+      Array.from({ length: 10 }, (_, index) => `Faber No. ${index + 1}`),
+    );
+    for (const [number, measures, firstCount, secondCount] of expected) {
+      const id = `bicinia-faber-no-${number}`;
+      const template = ALL_LESSONS.find(entry => entry.id === id)!;
+      expect(validateTemplate(template).valid).toBe(true);
+      const practice = BICINIA_PRACTICE.find(exercise => exercise.id === id)!;
+      const doMidi = solfegeDoMidi(60, practice.sourceSpeakingMidi, 'equal');
+      const notation = createVoicePracticeNotation(practice.voices, doMidi, gamut);
+      expect(notation.placedNotes).toHaveLength(firstCount! + secondCount!);
+      expect(notation.columnWidths).toHaveLength(measures! * 8);
+      expect(Math.min(...notation.placedNotes.map(note => gamut[note.row]!.midi!))).toBe(60);
+      expect(practice.voices.map(voice => voice.line.notes.length)).toEqual([firstCount, secondCount]);
+      for (const { line } of practice.voices) {
+        expect(line.durationBeats).toBe(measures! * 4);
+        expect(line.barlines).toHaveLength(measures!);
+        let previousEnd = 0;
+        for (const note of line.notes) {
+          expect(note.beat).toBeGreaterThanOrEqual(previousEnd);
+          previousEnd = note.beat + note.durationBeats;
+        }
+        expect(previousEnd).toBe(line.durationBeats);
+      }
+    }
+  });
+});
+
 describe('Amazing Grace melody practice', () => {
   it('keeps the pickup, score timing, lyrics, and degree 5 at Speaking Pitch', () => {
     const { voices, tempo, countInBeats, sourceSpeakingMidi, waitForInput } = AMAZING_GRACE_PRACTICE;
@@ -148,6 +183,8 @@ describe('Amazing Grace melody practice', () => {
     expect(degrees.getScaleDegreeLabel(degrees.placedNotes[0]!).label).toBe('5');
     expect(degrees.getScaleDegreeLabel(degrees.placedNotes[1]!).label).toBe('1');
     expect(lyrics.getScaleDegreeLabel(lyrics.placedNotes[0]!).label).toBe('A');
-    expect(lyrics.getScaleDegreeLabel(lyrics.placedNotes[3]!).label).toBeNull();
+    expect(lyrics.getScaleDegreeLabel(lyrics.placedNotes[2]!)).toMatchObject({ label: 'zing', isLyric: true });
+    expect(lyrics.getScaleDegreeLabel(lyrics.placedNotes[3]!)).toMatchObject({ label: '-', isLyric: true });
+    expect(degrees.getScaleDegreeLabel(degrees.placedNotes[3]!)).toMatchObject({ label: '1', isLyric: false });
   });
 });
