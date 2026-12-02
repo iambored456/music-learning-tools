@@ -2750,7 +2750,7 @@
   function buildGmailComposeUrl(code: string): string {
     const subject = encodeURIComponent('Simple Notation composition');
     const body = encodeURIComponent(
-      `Hello, I'd like to share my Simple Notation composition with you.\n\nTo open it:\n1. Go to https://iambored456.github.io/music-learning-tools/simple-notation/\n2. Click the Share button\n3. Paste this code into the "Load from code" field:\n\n${code}\n\nEnjoy!`
+      `Hello, I'd like to share my Simple Notation composition with you.\n\nTo open it:\n1. Go to https://qfleming95.github.io/music-learning-tools/simple-notation/\n2. Click the Share button\n3. Paste this code into the "Load from code" field:\n\n${code}\n\nEnjoy!`
     );
     return `https://mail.google.com/mail/?view=cm&fs=1&su=${subject}&body=${body}`;
   }
